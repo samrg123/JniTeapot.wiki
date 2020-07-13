@@ -6,9 +6,9 @@
 ---
 > 1. [Overview of OpenGL ES on Android](#overview)
 > 2. [Setting up an OpenGL ES App](#setupApp)
->	2.1 [Setting up an Activity](#setupActivity)
->	2.2 [Setting up a GLSurfaceView](#setupGlSurfaceView)
->	2.3 [Setting up a GLSurfaceView.Renderer](#setupGLRenderer)
+>	- [Setting up an Activity](#setupActivity)
+>	- [Setting up a GLSurfaceView](#setupGlSurfaceView)
+>	- [Setting up a GLSurfaceView.Renderer](#setupGLRenderer)
 ---
 
 
