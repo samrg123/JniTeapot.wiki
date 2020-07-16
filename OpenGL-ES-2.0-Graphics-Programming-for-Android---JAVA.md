@@ -15,7 +15,7 @@
 > 3. [Drawing To The Screen](#drawingToTheScreen)  
 >       3.1 [Setting up A Vertex Buffer](#createVertexBuffer)  
 >       3.2 [Setting up A Vertex Shader](#vertexShader)  
->       3.3 [Setting up A Fragment Shader](#FragmentShader)  
+>       3.3 [Setting up A Fragment Shader](#fragmentShader)  
 >       3.4 [Creating an OpenGL Render Program](#renderProgram)  
 >       3.5 [Drawing the Vertex Buffer](#drawingVertexBuffer)    
 
@@ -270,7 +270,7 @@ private int glBufferHandles[] = new int[BufferIndex.NumBuffers.ordinal()];
 
 <br>
 
-Next, we add the following line of code to `MyRenderer::onSurfaceCreated` to have gles allocate a buffer for us:
+Next we add the following line of code to `MyRenderer::onSurfaceCreated` to have gles allocate a buffer for us:
 ```java 
 GLES20.glGenBuffers(glBufferHandles.length, // Number of buffers to create 
                     glBufferHandles,        // location to store buffer handles 
@@ -301,7 +301,7 @@ AssertNoGLError();
 
 <br>
 
-Next, we create some vertices for a triangle. Because OpenGL has a native backend we must allocate this array in native memory instead of the Java address space. We can do this with the following Method:
+Then we create some vertices for a triangle. Because OpenGL has a native backend we must allocate this array in native memory instead of the Java address space. We can do this with the following Method:
 ```java
 private static FloatBuffer AllocateFloatBuffer(float[] initVals) {
 
@@ -330,7 +330,7 @@ FloatBuffer triangleVerts = AllocateFloatBuffer(new float[] {
 
 <br>
 
-Finaly, we can upload *`triangleVerts`* to the GPU with: 
+Finaly we can upload *`triangleVerts`* to the GPU with: 
 ```java
 // attach the triangle buffer we created to our GLES20 context
 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, // Type of buffer
@@ -396,7 +396,7 @@ public void onSurfaceCreated(GL10 gl10, EGLConfig eglConfig) {
 
 <a name="vertexShader"></a>
 #### 3.2 Setting up A Vertex Shader:
-In favor of efficiency, flexibility, and ease of hardware implementation gles 2.0 abandons the idea of a fixed function render pipeline. Instead gles requires the user to program shaders which get executed on the GPU and control how information gets rendered to the screen. Shaders are written in the 'OpenGL Shading Language' (GLSL) which gets compiled at runtime and uploaded to GPU. Because of this shaders are written as source code strings.  
+In favor of efficiency, flexibility, and ease of hardware implementation gles 2.0 abandons the idea of a fixed function render pipeline. Instead gles requires the user to program shaders which get executed on the GPU and control how information gets rendered to the screen. Shaders are written in the 'OpenGL ES Shading Language' (GLESSL) which gets compiled at runtime and uploaded to GPU. Because of this shaders are written as source code strings. Here we will program a vertex shader which will tell the GPU where to display each vertex on the screen.
 
 <br>
 
@@ -408,12 +408,62 @@ private final String vertexShaderSource =   "attribute vec4 v4Position;"    +
                                             "}";
 ```
 
-> **Note:** TODO: attribute!!!!
+> **Note:** GLESSL looks very similar to C. In fact you can program loops, if statements, and even non-recursive functions - All which get executed on the GPU. However there is a very important difference between how GPUs and CPUs execute code. GPUs follow a 'Single Instruction Multiple Data' (SIMD) model. This means that the GPU executes each instruction across a block of parallel threads (NVidia refers to these as blocks [warps](https://en.wikipedia.org/wiki/Thread_block_(CUDA_programming)#Warps) which contain 32 threads on modern GPUs). The SIMD model allows GPUs to process large chunks of data in parallel with very little hardware overhead assuming each thread follows the same control flow. If this is not the case and a SIMD block contains threads that diverge, the GPU serializes each branch and disables inactive threads. This can lead to a very large performance hit.
+> <blockquote>
+For example given:
 
-> **Note:** TODO: gl_Position!!!!
+```C
+if(condition) {
+    //slow code 
+} else {
+    //fast code
+}
+```
 
-> **Note:** TODO: SIMD!!!!
+If there is any divergence in a SIMD block, the GPU will have to execute both  *'slow code'* and *'fast code'* for the whole block! 
+</blockquote>
 
->       3.3 [Setting up A Fragment Shader](#FragmentShader)  
->       3.4 [Creating an OpenGL Render Program](#renderProgram)  
->       3.5 [Drawing the Vertex Buffer](#drawingVertexBuffer)  
+> **Note:** GLESSL provides us with built in types such as `vec4` and global variables such as `gl_Position`. `vec4` is a four dimensional floating point vector. You can learn more about built in types [Here in section 4.1](https://www.khronos.org/opengles/sdk/docs/reference_cards/OpenGL-ES-2_0-Reference-card.pdf#page=4).  
+><br> GLESSL uses `gl_Position` as an output from the vertex shader. The final value assigned to `gl_Position` represents the position of the input vertex in *clip-space*. To determine where on the screen a vertex lies, gles translates `gl_Position` from clip-space into *normalized device coordinates* or *NDC*. NDC coordinates represent a vertices x,y,z screen coordinates in the range [-1, 1] (The screen z-coordinate is used for z-buffing). Gles does this by first clipping vertices that lie out side of the range [`-gl_Position.w`, `gl_Position.w`] and then accounting for perspective by dividing each component of `gl_Position` by `gl_Position.w`. Because we are programming the vertex shader, we have to make sure that the value we assign to `gl_Position` correctly maps our 3D coordinates into clip-space. In our example all of our coordinates are in NDC, so we just set `gl_Position` to `v4Position`.  
+
+> **Note:**  GLESSL uses storage qualifiers to control how user variables get passed through the render pipeline. The two main qualifiers are `attribute` and `uniform`. `attribute` variables are variables that get set once per vertex while `uniform` variables are variables that get set once per primitive. Because we want to set `gl_Position` on a per vertex basis we mark `v4Posistion` as an attribute. You can read more about storage qualifiers [here](https://www.khronos.org/registry/OpenGL/specs/es/2.0/GLESSL_ES_Specification_1.00.pdf#page=35).
+
+<br>
+
+---
+
+<br>
+
+<a name="fragmentShader"></a>
+#### 3.3 Setting up a Fragment Shader:
+Similar to vertex shaders, fragment shaders are written in GLESSL and as strings and compiled at runtime. Here we will program a fragment shader which will tell the GPU what color each pixel on the screen is.
+
+<br>
+
+We add the following fragment shader member to `MyRenderer`: 
+```java
+private final String fragmentShaderSource = "precision mediump float;"  +
+                                            "uniform vec4 v4Color;"     +
+                                            "void main() {"             +
+                                            "   gl_Color = v4Color;"    +
+                                            "}";
+```
+
+> **Note:** Similar to the vertex shader GLESSL provides us with global variables in the fragment shader. On of these variables is a `vec4` called `gl_Color` used to determine the RGBA color of a given pixel fragment. In our example each pixel belonging to a single primitive is the same color so we assign `gl_Color` to `v4Color` directly and mark `v4Color` as `uniform`. You can read more about global shader variables [Here in section 7](https://www.khronos.org/opengles/sdk/docs/reference_cards/OpenGL-ES-2_0-Reference-card.pdf#page=5) 
+
+> **Note:** Because graphics cards can support different floating point resolutions GLESSL requires programmers to specify the floating point resolution they are working in. we do this with the `precision` keyword. A `precision` statement takes in a *precision-qualifier* and type where the precision-qualifier can be *`highp`* (minium 16-bit precision), *`mediump`* (minimum 10-bit precision), or *`lowp`* (minimum 8-bit precision) and the type can be either `float`, `int`, or a texture sampling type. Later on we will calculate the color of each pixel in the fragment. If these calculations are performed in 8-bit resolution, large rounding errors might be introduced and because most screens have an 8-bit color depth, these errors will be displayed as color artifacts. On the flip side, using 16-bit math to compute the color of each pixel is overkill and won't produce perceivable differences on a 8-bit pixel depth screen. So we settle for something in the middle and use the 10-bit floating point resolution of `mediump` as it might save on the number of calculations the GPU needs to perform without introduction artifacts.
+
+> **Note:** We didn't need to specify a floating point precision for the vertex shader because GLESSL defaults the vertex shader to `precision highp float`.
+
+<br>
+
+---
+
+<br>
+
+<a name="renderProgram"></a>
+#### 3.4 Creating an OpenGL Render Program:
+  
+
+
+>       3.5 [Drawing the Vertex Buffer](#drawingVertexBuffer)
