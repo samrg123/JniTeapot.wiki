@@ -723,7 +723,7 @@ public void onSurfaceCreated(GL10 gl10, EGLConfig eglConfig) {
 
     // Setup a gpu program for the gles render pipeline
     glProgram = CreateGlProgram(kVertexShaderSource, kFragmentShaderSource);
-    InitGlProgram(););
+    InitGlProgram();
 
     Log("Created Surface: [width: "+width+", height: "+height+"]");
 }
