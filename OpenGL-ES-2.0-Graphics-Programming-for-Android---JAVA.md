@@ -539,7 +539,7 @@ If there is any divergence in a SIMD block, the GPU will have to execute both  *
 > **Note:** GLESSL provides us with built in types such as `vec4` and global variables such as `gl_Position`. `vec4` is a four dimensional floating point vector. You can learn more about built in types [Here in section 4.1](https://www.khronos.org/opengles/sdk/docs/reference_cards/OpenGL-ES-2_0-Reference-card.pdf#page=4).  
 ><br> GLESSL uses `gl_Position` as an output from the vertex shader. The final value assigned to `gl_Position` represents the position of the input vertex in *clip-space*. To determine where on the screen a vertex lies, gles translates `gl_Position` from clip-space into *normalized device coordinates* or *NDC*. NDC coordinates represent a vertices x,y,z screen coordinates in the range [-1, 1] (The screen z-coordinate is used for z-buffing). Gles does this by first clipping vertices that lie out side of the range [`-gl_Position.w`, `gl_Position.w`] and then accounting for perspective by dividing each component of `gl_Position` by `gl_Position.w`. Because we are programming the vertex shader, we have to make sure that the value we assign to `gl_Position` correctly maps our 3D coordinates into clip-space. In our example all of our coordinates are in NDC, so we just set `gl_Position` to `v4Position`.  
 
-> **Note:**  GLESSL uses storage qualifiers to control how user variables get passed through the render pipeline. The two main qualifiers are `attribute` and `uniform`. `attribute` variables are variables that get set once per vertex while `uniform` variables are variables that get set once per primitive. Because we want to set `gl_Position` on a per vertex basis we mark `v4Posistion` as an attribute. You can read more about storage qualifiers [here](https://www.khronos.org/registry/OpenGL/specs/es/2.0/GLESSL_ES_Specification_1.00.pdf#page=35).
+> **Note:**  GLESSL uses storage qualifiers to control how user variables get passed through the render pipeline. The two main qualifiers are `attribute` and `uniform`. `attribute` variables are variables that get set once per vertex while `uniform` variables are variables that get set once per primitive. Because we want to set `gl_Position` on a per vertex basis we mark `v4Posistion` as an attribute. You can read more about storage qualifiers [here](https://www.khronos.org/registry/OpenGL/specs/es/2.0/GLSL_ES_Specification_1.00.pdf#page=35).
 
 <br>
 
@@ -691,7 +691,7 @@ private void InitGlProgram() {
 
 > **WARNING:** Gles preserves program variable state across programs. This means if you attach a new glProgram gles will still treat the GPU register associated with *`v4Position`* as an array which could lead to an illegal GPU memory access and undefined behavior. Use `glDisableVertexAttribArray(v4PositionAttribute)` to switch back to treating *`v4Position`* as a register before switching gl programs to prevent this.
 
-> **WARNING:** `glUniform4f` and its variants require a program to be set with `glUseProgram` prior to calling them to take effect. You can read more about `glUniform` [here](https://www.khronos.org/registry/OpenGL-Refpages/es2.0/).
+> **WARNING:** `glUniform4f` and its variants require a program to be set with `glUseProgram` prior to calling them to take effect. You can read more about `glUniform` [here](https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/glUniform.xhtml).
 
 <br>
 
