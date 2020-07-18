@@ -68,7 +68,7 @@ Because our app uses gles 2.0 we want to make sure that the app will only be ins
 <!-- Tell the system this app requires OpenGL ES 2.0. -->
 <uses-feature android:glEsVersion="0x00020000" android:required="true" />
 ```
-> **Note:** If you want to use any OpenGL texture compression methods make sure to also add a <supports-gl-texture>. See [Example](https://developer.android.com/guide/topics/manifest/supports-gl-texture-element)
+> **Note:** If you want to use any OpenGL texture compression methods make sure to also add a &lt;supports-gl-texture&gt;. See [Example](https://developer.android.com/guide/topics/manifest/supports-gl-texture-element)
 
 <br>
 
