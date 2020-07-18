@@ -68,7 +68,7 @@ Because our app uses gles 2.0 we want to make sure that the app will only be ins
 <!-- Tell the system this app requires OpenGL ES 2.0. -->
 <uses-feature android:glEsVersion="0x00020000" android:required="true" />
 ```
-> **Note:** If you want to use any OpenGL texture compression methods make sure to also add a &lt;supports-gl-texture&gt;. See [Example](https://developer.android.com/guide/topics/manifest/supports-gl-texture-element)
+> **Note:** If you want to use any OpenGL texture compression methods make sure to also add a <supports-gl-texture>. See [Example](https://developer.android.com/guide/topics/manifest/supports-gl-texture-element)
 
 <br>
 
@@ -193,7 +193,7 @@ public class MyRenderer implements GLSurfaceView.Renderer {
 
     public MyRenderer(GLSurfaceView v) {
 
-        // Cache an referece to the GLSurfaceView we're attached to.
+        // Cache an reference to the GLSurfaceView we're attached to.
         // This will allow us to query the height and with of the surface 
         // as soon as our surface is created, but before Android tells us 
         // its dimensions in `onSurfaceChanged` is called.
@@ -257,31 +257,43 @@ Drawing to the screen requires three main components. An array of vertices to dr
 
 <a name="createVertexBuffer"></a>
 #### 3.1 Setting up A Vertex Buffer:
-Because gles is accelerated by the GPU any information needed to draw an object to the screen must exist in the GPU's memory. Gles achieves this by working with *buffers*. These buffers represent blocks of memory that exist on the GPU and are referenced via an int handle. It's important to note that this memory does not exist in RAM and cannot be referenced like a traditional array. Instead data has to be uploaded or download to and from the device in chunks.
+Because gles is accelerated by the GPU any information needed to draw an object to the screen must exist in the GPU's memory. Gles achieves this by working with *buffers*. These buffers represent blocks of memory that exist on the GPU and are referenced via an int handle. It's important to note that memory on the GPU does not exist in RAM and cannot be referenced like a traditional array. Instead data has to be uploaded or download to and from the device in chunks which is considerably slower. 
+
+> **NOTE:** Gles has a lot of optimizations under the hood. One of these optimizations is caching and queing GPU buffers in RAM and only uploading them to the GPU when they are need. Because of this the integer handles gles works with technically represent buffers in RAM which are associated with memory on the GPU. If the buffer in RAM is modified and a draw call is issued that depends on it, gles will reupload the buffer the GPU memory.  
 
 <br>
 
-To get started lets create an array member variable to store handles to the buffers  gles allocates for us:
- ```java
-private enum BufferIndex { Triangle, NumBuffers};
-private int glBufferHandles[] = new int[BufferIndex.NumBuffers.ordinal()];
- ``` 
-> **Note:** `ordinal()` returns the index of the of the enum member, so `NumBuffers.ordinal()` returns `1`. 
+To get started we add the following class to `MyRenderer` that reperents a set of vertices backing a GPU buffer:  
+```Java
+static private class VertexBuffer {
+    public int glBufferHandle;       // handle to the GPU buffer
+    public FloatBuffer vertexBuffer; // native buffer in RAM
+    public int vertexDimension;      // number of dimensions each vertex is (1,2,3, or 4)
+}    
+```
+> **NOTE:** Gles works in 4 dimensional vertex coordinates, but allows us to upload 1, 2, or 3 dimensional coordinates to the GPU. Coordinates that have less than 4 dimensions get expanded and stored on the GPU as 4 dimensional vectors by filling in missing x, y, and z components with 0 the missing w component with 1. By expanding coordinates gles reduces RAM usage and saves on GPU memory bandwidth. Later on we'll use `vertexDimension` to tell gles how many components our vertices have. You can read more about expanding coordinates in [Transferring Array Elements](https://www.khronos.org/registry/OpenGL/specs/es/2.0/es_full_spec_2.0.pdf#page=31).     
 
 <br>
 
-Next we add the following line of code to `MyRenderer::onSurfaceCreated` to have gles allocate a buffer for us:
-```java 
-GLES20.glGenBuffers(glBufferHandles.length, // Number of buffers to create 
-                    glBufferHandles,        // location to store buffer handles 
-                    0   // start offset into glBufferHandles to place buffer handles
-                    );
+Even though `VertexBuffer` represents vertices on the GPU, gles can't draw them to screen just yet. This is because gles has no idea what these vertices represent. Do they represent points on a line or corners of a triangle? Do all the vertices belong to a single object or multiple ones? To answer these questions we add the following to `VertexBuffer`:
+```Java
+public BufferObject bufferObjects[]; // array of objects stored in the vertexBuffer
+
+static public class BufferObject {
+    public int bufferType;       // gles render type - GL_TRIANGLES, GL_LINES, etc.
+    public int numberOfVertices; // number of vertices representing the object 
+
+    BufferObject(int bufferType_, int numberOfVertices_) {
+        bufferType       = bufferType_;
+        numberOfVertices = numberOfVertices_;
+    }
+};
 ```
 
 <br>
 
-We create some Error Checking functions: 
-```java 
+Finally we add the following error checking methods to `MyRenderer` to make gles succeeds in updating the GPU buffer:
+```Java
 private static  void Error(String msg) { 
     Log.e("Lab0Renderer - ERROR", msg); 
 }
@@ -290,25 +302,103 @@ private static void Panic(String msg) {
     Error(msg);
     System.exit(1);
 }
+
+private static void AssertNoGLError() {
+    int error = GLES20.glGetError();
+    if(error != GLES20.GL_NO_ERROR) {
+        Panic("AssertNoGLError Failed! - GL Error: "+error);
+    }
+}
 ```
 
 <br>
 
-And make sure `glGenBuffers` succeeded by adding the following after we call it:
-```java
-AssertNoGLError();
+And add a constructor to `VertexBuffer` which copies our vertices to the GPU buffer: 
+```Java
+VertexBuffer(int glBufferHandle_, int vertexDimension_,
+             FloatBuffer vertexBuffer_, BufferObject[] bufferObjects_) {
+
+    glBufferHandle  = glBufferHandle_;
+    vertexDimension = vertexDimension_;
+    vertexBuffer    = vertexBuffer_;
+    bufferObjects   = bufferObjects_;
+
+    // tell gles to attach our gpu buffer
+    GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, // Type of buffer
+                        glBufferHandle          // buffer handle to bind
+                        );
+    AssertNoGLError();
+
+    // upload vertices to the attached GPU buffer
+    GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER,     // Type of buffer
+                        4*vertexBuffer.capacity(),  // size of buffer in bytes (4 bytes in float)
+                        vertexBuffer,               // initialization data
+                        GLES20.GL_STATIC_DRAW       // buffer optimization hint (read only)
+                        );
+    AssertNoGLError();
+}
 ```
 
 <br>
 
-Then we create some vertices for a triangle. Because OpenGL has a native backend we must allocate this array in native memory instead of the Java address space. We can do this with the following Method:
-```java
+The finished `VertexBuffer` should look like:
+```Java
+static private class VertexBuffer {
+
+    public int glBufferHandle;           // handle to the GPU buffer
+    public FloatBuffer vertexBuffer;     // native buffer in RAM
+    public int vertexDimension;          // number of dimensions each vertex is (1,2,3, or 4)
+    public BufferObject bufferObjects[]; // array of objects stored in the vertexBuffer
+
+    static public class BufferObject {
+        public int bufferType;       // gles render type - GL_TRIANGLES, GL_LINES, etc.
+        public int numberOfVertices; // number of vertices representing the object
+
+        BufferObject(int bufferType_, int numberOfVertices_) {
+            bufferType       = bufferType_;
+            numberOfVertices = numberOfVertices_;
+        }
+    };
+
+    VertexBuffer(int glBufferHandle_, int vertexDimension_,
+                 FloatBuffer vertexBuffer_, BufferObject[] bufferObjects_) {
+
+        glBufferHandle  = glBufferHandle_;
+        vertexDimension = vertexDimension_;
+        vertexBuffer    = vertexBuffer_;
+        bufferObjects   = bufferObjects_;
+
+        // tell gles to attach our gpu buffer
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, // Type of buffer
+                            glBufferHandle          // buffer handle to bind
+                            );
+        AssertNoGLError();
+
+        // upload vertices to the attached GPU buffer
+        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER,     // Type of buffer
+                            4*vertexBuffer.capacity(),  // size of buffer in bytes (4 bytes in float)
+                            vertexBuffer,               // initialization data
+                            GLES20.GL_STATIC_DRAW       // buffer usage (read only)
+                            );
+        AssertNoGLError();
+    }
+};
+```
+> **Note:** The 'buffer usage' is only a hint, `GL_STATIC_DRAW` doesn't prevent you from writing to the buffer, but doing so will incur a significant performance hit as the GPU memory will have to be remapped to RAM. You can learn more about gles render hints [here](https://www.khronos.org/registry/OpenGL-Refpages/gl4/html/glBufferData.xhtml#description).    
+
+<br>
+
+Now that we have a generalized way of representing vertices on the GPU lets create an object that can be draw on screen.
+
+Because gles uses a native backed, the vertices that we give it must must be allocated in the native address space instead of the Java address space. We achieve this by adding the following method to `MyRenderer` which translates Java float arrays to native float arrays:
+```Java
 private static FloatBuffer AllocateFloatBuffer(float[] initVals) {
 
     // create native buffer that is contiguous in native memory 
     // (Java arrays can be out of order)
     // Note: 4 bytes per float
-    FloatBuffer buffer = ByteBuffer.allocateDirect(initVals.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    FloatBuffer buffer = ByteBuffer.allocateDirect(4*initVals.length)
+                                   .order(ByteOrder.nativeOrder()).asFloatBuffer();
 
     buffer.put(initVals); // fill buffer with initVals
     buffer.rewind(); // set buffer pointer to start of buffer
@@ -316,39 +406,81 @@ private static FloatBuffer AllocateFloatBuffer(float[] initVals) {
     return buffer;
 }
 ```
+> **WARNING:** Reading and writing to native arrays in Java is a lot slower than than reading and writing to normal Java arrays. Because of this you should avoid reading and writing to native arrays in Java whenever possible.
 
 <br>
 
-And calling it in `MyRenderer::onSurfaceCreated` with:
-```java 
-FloatBuffer triangleVerts = AllocateFloatBuffer(new float[] {
-    .25f, .25f, // Vertex 1 (x,y)
-    .75f, .25f, // Vertex 2 (x,y)
-    .50f, .75f  // Vertex 3 (x,y)
-});
+Next we extend `VertexBuffer` with a new class in `MyRenderer` representing a triangle:
+```Java
+static private class Triangle extends VertexBuffer {
+
+    Triangle(int glBufferHandle_) {
+
+        super(  glBufferHandle_,            
+                2, // 2-dimensional vertices (x, y)
+
+                // create a native array of vertices for our triangle
+                AllocateFloatBuffer(new float[] {
+                    -.25f, -.25f,   // Vertex 1 (x,y)
+                     .25f, -.25f,   // Vertex 2 (x,y)
+                      0f,   .25f    // Vertex 3 (x,y)
+                }),
+
+                // Store some meta information about the triangle
+                new BufferObject[] {
+                        new BufferObject(GLES20.GL_TRIANGLES, // vertex primitive type
+                                        3                     // number of vertices
+                        )
+                }
+        );
+    }
+};
+```
+> **Note:** You can learn about other gles primates [here](https://www.khronos.org/opengl/wiki/Primitive).  
+> <small>**Note:** Because gles 2.0 doesn't support a geometry or tessellation shader Adjacent and patch primitives are not supported</small>  
+
+> **Note:** These triangle coordinates are in *Normalized Device Coordinates* or NDC. NDC maps the bottom left corner of the screen to (-1, -1) and the upper right of the screen to (1, 1). You can learn more about gles coordinate systems and how they work [here](https://learnopengl.com/Getting-started/Coordinate-Systems). 
+
+<br>
+
+Last we create some `MyRenderer` member variables to store handles to gles GPU buffers and VertexBuffers:
+```Java
+private int glBufferHandles[];
+private VertexBuffer vertexBuffers[];
 ```
 
 <br>
 
-Finaly we can upload *`triangleVerts`* to the GPU with: 
-```java
-// attach the triangle buffer we created to our GLES20 context
-GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, // Type of buffer
-                    glBufferHandles[BufferIndex.Triangle.ordinal()]);
+Add a method to `MyRenderer` that allocates gles GPU buffers:
+```Java
+private int[] CreateGlBuffers(int numBuffers) {
 
-// upload triangle vertices to the GPU buffer
-GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER,     // Type of buffer
-                    4*triangleVerts.capacity(), // size of buffer
-                    triangleVerts,              // initialization data
-                    GLES20.GL_STATIC_DRAW       // buffer optimization hint (read only)
-                    );
+    int buffers[] = new int[numBuffers];
+    GLES20.glGenBuffers(numBuffers, // number of buffers to create
+                        buffers,    // location to store buffer handles
+                        0 // start offset into `buffers` to place handles
+                        );
+
+    AssertNoGLError();
+
+    return buffers;
+}
 ```
-> **Note:** The 'buffer optimization hint' is only a hint, `GL_STATIC_DRAW` doesn't prevent you from writing to the buffer, but doing so will incur a significant performance hit as the GPU memory will have to be remapped to RAM    
 
 <br>
 
-The final `MyRenderer::onSurfaceCreated` should look like:
-```java
+And Instantiate a `Triangle` in `MyRenderer::onSurfaceCreated` with:
+```Java
+glBufferHandles = CreateGlBuffers(1);
+vertexBuffers = new VertexBuffer[] {
+        new Triangle(glBufferHandles[0])
+};
+```
+
+<br>
+
+The Final `MyRenderer::onSurfaceCreated` should look like:
+```Java
 @Override
 public void onSurfaceCreated(GL10 gl10, EGLConfig eglConfig) {
 
@@ -356,31 +488,12 @@ public void onSurfaceCreated(GL10 gl10, EGLConfig eglConfig) {
     width = view.getWidth();
     height = view.getHeight();
 
-    // Tell gles to allocate some buffers for us
-    GLES20.glGenBuffers(glBufferHandles.length, //Number of buffers to create
-                        glBufferHandles,        // location to store buffer handles
-                        0 // start offset into glBufferIndexes to place buffer handles
-                        );
-    AssertNoGLError();
-
-    // create a native array of vertices for our triangle
-    FloatBuffer triangleVerts = AllocateFloatBuffer(new float[] {
-        .25f, .25f, // Vertex 1 (x,y)
-        .75f, .25f, // Vertex 2 (x,y)
-        .50f, .75f  // Vertex 3 (x,y)
-    });
-
-    // attach the triangle buffer we created to our GLES20 context
-    GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, // Type of buffer
-                        glBufferHandles[BufferIndex.Triangle.ordinal()]);
-
-    // upload triangle vertices to the GPU buffer
-    GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER,     // Type of buffer
-                        4*triangleVerts.capacity(), // size of buffer
-                        triangleVerts,              // initialization data
-                        GLES20.GL_STATIC_DRAW       // buffer optimization hint (read only)
-                        );
-
+    // Initialize gles vertex buffers
+    glBufferHandles = CreateGlBuffers(1);
+    vertexBuffers = new VertexBuffer[] {
+            new Triangle(glBufferHandles[0])
+    };
+    
     // Initialize gles context by setting the back buffer clear color to white
     GLES20.glClearColor(1.f, 1.f, 1.f, 1.f);
 
@@ -402,7 +515,7 @@ In favor of efficiency, flexibility, and ease of hardware implementation gles 2.
 
 We add the following vertex shader member to `MyRenderer`: 
 ```java
-private final String vertexShaderSource =   "attribute vec4 v4Position;"    +
+private final String kVertexShaderSource =  "attribute vec4 v4Position;"    +
                                             "void main() {"                 +
                                             "   gl_Position = v4Position;"  +
                                             "}";
@@ -442,14 +555,14 @@ Similar to vertex shaders, fragment shaders are written in GLESSL and as strings
 
 We add the following fragment shader member to `MyRenderer`: 
 ```java
-private final String fragmentShaderSource = "precision mediump float;"  +
-                                            "uniform vec4 v4Color;"     +
-                                            "void main() {"             +
-                                            "   gl_Color = v4Color;"    +
-                                            "}";
+private final String kFragmentShaderSource =    "precision mediump float;"  +
+                                                "uniform vec4 v4Color;"     +
+                                                "void main() {"             +
+                                                "   gl_FragColor = v4Color;"    +
+                                                "}";
 ```
 
-> **Note:** Similar to the vertex shader GLESSL provides us with global variables in the fragment shader. On of these variables is a `vec4` called `gl_Color` used to determine the RGBA color of a given pixel fragment. In our example each pixel belonging to a single primitive is the same color so we assign `gl_Color` to `v4Color` directly and mark `v4Color` as `uniform`. You can read more about global shader variables [Here in section 7](https://www.khronos.org/opengles/sdk/docs/reference_cards/OpenGL-ES-2_0-Reference-card.pdf#page=5) 
+> **Note:** Similar to the vertex shader GLESSL provides us with global variables in the fragment shader. On of these variables is a `vec4` called `gl_FragColor` used to determine the RGBA color of a given pixel fragment. In our example each pixel belonging to a single primitive is the same color so we assign `gl_FragColor` to `v4Color` directly and mark `v4Color` as `uniform`. You can read more about global shader variables [Here in section 7](https://www.khronos.org/opengles/sdk/docs/reference_cards/OpenGL-ES-2_0-Reference-card.pdf#page=5) 
 
 > **Note:** Because graphics cards can support different floating point resolutions GLESSL requires programmers to specify the floating point resolution they are working in. we do this with the `precision` keyword. A `precision` statement takes in a *precision-qualifier* and type where the precision-qualifier can be *`highp`* (minium 16-bit precision), *`mediump`* (minimum 10-bit precision), or *`lowp`* (minimum 8-bit precision) and the type can be either `float`, `int`, or a texture sampling type. Later on we will calculate the color of each pixel in the fragment. If these calculations are performed in 8-bit resolution, large rounding errors might be introduced and because most screens have an 8-bit color depth, these errors will be displayed as color artifacts. On the flip side, using 16-bit math to compute the color of each pixel is overkill and won't produce perceivable differences on a 8-bit pixel depth screen. So we settle for something in the middle and use the 10-bit floating point resolution of `mediump` as it might save on the number of calculations the GPU needs to perform without introduction artifacts.
 
@@ -463,7 +576,164 @@ private final String fragmentShaderSource = "precision mediump float;"  +
 
 <a name="renderProgram"></a>
 #### 3.4 Creating an OpenGL Render Program:
-  
+Now that we've written the source code for a vertex and fragment shader we need to compile the code into machine code and upload it to the GPU. Similar to vertex buffers gles uses integer handles to represent regions of memory that contain executable code.
 
+<br>
 
->       3.5 [Drawing the Vertex Buffer](#drawingVertexBuffer)
+To start off we'll add the following member variables to `MyRenderer`:
+```Java
+private int glProgram;               // handle to our GPU executable 
+private int glStatus[] = new int[1]; // used to check for gles compile errors;
+```
+
+<br>
+
+Next we add a function to `MyRenderer` to compile shader code:
+```Java
+private int CompileShader(int type, String source) {
+    
+    // Create a new shader
+    // Note: type can be GL_VERTEX_SHADER or GL_FRAGMENT_SHADER    
+    int shader = GLES20.glCreateShader(type); 
+    GLES20.glShaderSource(shader, source);      // Set shader source code
+    GLES20.glCompileShader(shader);             // Compile shader into gpu code
+
+    // Get shader compile status
+    GLES20.glGetShaderiv(shader,                    // variable shader handle  
+                         GLES20.GL_COMPILE_STATUS,  // variable to get
+                         glStatus,                  // array to dump variable to 
+                         0                          // offset into array
+                        );
+    
+    // check for shader compile errors 
+    if(glStatus[0] == GLES20.GL_FALSE) {
+        Panic(  "Failed to compile shader with {\n"+
+                "\tSOURCE: [\n" +
+                "\t\t"+source.trim().replace("\n", "\n\t\t")+"\n" +
+                "\t]\n\n" +
+                "\tINFO: [\n" +
+                "\t\t"+GLES20.glGetShaderInfoLog(shader).replace("\n", "\n\t\t")+"\n" +
+                "\t]\n" +
+                "}");
+    }
+
+    // return handle to compiled shader
+    return shader;
+}
+```
+
+<br>
+
+Then we add a function to `MyRenderer` that can create a gpu executable:
+```Java
+private int CreateGlProgram(String vertexShaderSource, String fragmentShaderSource) {
+    // compile shader source code to gpu machine code
+    int vertexShader    = CompileShader(GLES20.GL_VERTEX_SHADER, vertexShaderSource),
+        fragmentShader  = CompileShader(GLES20.GL_FRAGMENT_SHADER, fragmentShaderSource);
+
+    // create a gpu render program and attach the vertex shader and fragment shader
+    int program = GLES20.glCreateProgram();
+    GLES20.glAttachShader(program, vertexShader);
+    GLES20.glAttachShader(program, fragmentShader);
+
+    // link the gpu program into an executable
+    GLES20.glLinkProgram(program);
+
+    // check for link program errors
+    GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, glStatus, 0);
+    if(glStatus[0] == GLES20.GL_FALSE) {
+        Panic("Failed to link glProgram | INFO: [ " + GLES20.glGetProgramInfoLog(program) + " ]");
+    }
+
+    // Note: After we link `program` into a GPU executable we no longer
+    //       need to keep the compiled shader object files in RAM taking up
+    //       valuable resources. So we free them from memory below
+
+    // remove references to our shaders
+    // Note: gles wont delete shader objects until we remove all references to them
+    GLES20.glDetachShader(program, vertexShader);
+    GLES20.glDetachShader(program, fragmentShader);
+
+    // delete object files for our shaders
+    GLES20.glDeleteShader(vertexShader);
+    GLES20.glDeleteShader(fragmentShader);
+    
+    // return a handle to the compiled gpu program 
+    return program;
+}
+```
+ 
+<br>
+
+Finally we add the following method to `MyRenderer` to initilize our shader variables:
+```Java
+private void InitGlProgram() {
+
+    // Get handle to memory location for `v4Position`
+    v4PositionAttribute = GLES20.glGetAttribLocation(glProgram, "v4Position");
+    AssertNoGLError();
+
+    // Get handle to memory location for `v4Color`
+    v4ColorUniform = GLES20.glGetUniformLocation(glProgram, "v4Color");
+    AssertNoGLError();
+
+    // tell gles to use `glProgram` in the render pipeline
+    GLES20.glUseProgram(glProgram);
+
+    // tell gles to treat `v4PositionAttribute` as a per-vertex array instead as a register
+    GLES20.glEnableVertexAttribArray(v4PositionAttribute);
+
+    // set v4Color to green (R=0, G=1, B=0, A=1)
+    GLES20.glUniform4f(v4ColorUniform, 0, 1, 0, 1);
+}
+```
+> **Note:** By default gles treats attribute variables as register variables. As a register *`v4Position`* would be the same value for each vertex in our vertex shader. Instead we want *`v4Position`* to be assigned a different value for each vertex so we use `glEnableVertexAttribArray` to tell gles to treat *`v4Position`* as the base address of array and use its elements as sequential values *`v4Position`* in the vertex shader.
+
+> **WARNING:** Gles preserves program variable state across programs. This means if you attach a new glProgram gles will still treat the GPU register associated with *`v4Position`* as an array which could lead to an illegal GPU memory access and undefined behavior. Use `glDisableVertexAttribArray(v4PositionAttribute)` to switch back to treating *`v4Position`* as a register before switching gl programs to prevent this.
+
+> **WARNING:** `glUniform4f` and its variants require a program to be set with `glUseProgram` prior to calling them to take effect. You can read more about `glUniform` [here](https://www.khronos.org/registry/OpenGL-Refpages/es2.0/).
+
+<br>
+
+And setup a gpu program in `MyRender::onSurfaceCreated` with: 
+```Java
+glProgram = CreateGlProgram(kVertexShaderSource, kFragmentShaderSource);
+InitGlProgram();
+```
+
+<br>
+
+The finished `MyRenderer::onSurfaceCreated` should look like the following:
+```Java
+@Override
+public void onSurfaceCreated(GL10 gl10, EGLConfig eglConfig) {
+
+    // Cache the initial Surface width and height (We'll use this later)
+    width = view.getWidth();
+    height = view.getHeight();
+
+    // Initialize gles vertex buffers
+    glBufferHandles = CreateGlBuffers(1);
+    vertexBuffers = new VertexBuffer[] {
+            new Triangle(glBufferHandles[0])
+    };
+    
+    // Initialize gles context by setting the back buffer clear color to white
+    GLES20.glClearColor(1.f, 1.f, 1.f, 1.f);
+
+    // Setup a gpu program for the gles render pipeline
+    glProgram = CreateGlProgram(kVertexShaderSource, kFragmentShaderSource);
+    InitGlProgram(););
+
+    Log("Created Surface: [width: "+width+", height: "+height+"]");
+}
+```
+
+<br>
+
+---
+
+<br>
+
+<a name="drawingVertexBuffer"></a>
+#### 3.5 Drawing the Vertex Buffer:
