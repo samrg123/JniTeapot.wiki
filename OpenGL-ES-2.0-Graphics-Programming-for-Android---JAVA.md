@@ -436,7 +436,7 @@ static private class Triangle extends VertexBuffer {
     }
 };
 ```
-> **Note:** You can learn about other gles primates [here](https://www.khronos.org/opengl/wiki/Primitive).  
+> **Note:** You can learn about other gles primitives [here](https://www.khronos.org/opengl/wiki/Primitive).  
 > <small>**Note:** Because gles 2.0 doesn't support a geometry or tessellation shader Adjacent and patch primitives are not supported</small>  
 
 > **Note:** These triangle coordinates are in *Normalized Device Coordinates* or NDC. NDC maps the bottom left corner of the screen to (-1, -1) and the upper right of the screen to (1, 1). You can learn more about gles coordinate systems and how they work [here](https://learnopengl.com/Getting-started/Coordinate-Systems). 
