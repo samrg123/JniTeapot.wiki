@@ -414,9 +414,9 @@ Next we extend `VertexBuffer` with a new class in `MyRenderer` representing a tr
 ```Java
 static private class Triangle extends VertexBuffer {
 
-    Triangle(int glBufferHandle_) {
+    public Triangle(int glBufferHandle) {
 
-        super(  glBufferHandle_,            
+        super(  glBufferHandle,            
                 2, // 2-dimensional vertices (x, y)
 
                 // create a native array of vertices for our triangle
@@ -458,7 +458,7 @@ private int[] CreateGlBuffers(int numBuffers) {
     int buffers[] = new int[numBuffers];
     GLES20.glGenBuffers(numBuffers, // number of buffers to create
                         buffers,    // location to store buffer handles
-                        0 // start offset into `buffers` to place handles
+                        0           // start offset into `buffers` to place handles
                         );
 
     AssertNoGLError();
@@ -737,3 +737,375 @@ public void onSurfaceCreated(GL10 gl10, EGLConfig eglConfig) {
 
 <a name="drawingVertexBuffer"></a>
 #### 3.5 Drawing the Vertex Buffer:
+Now That we've established a vertex buffer and compiled a gles render program it's time to draw to the screen. Fortunately most of the work needed for drawing render primitives has already been done in `MyRenderer::VertexBuffer`so this task is fairly straight forward.
+
+<br>
+
+The only thing we need to do to draw primitives to the screen is modify `MyRenderer::onDraw` to include two nested loops; An outer loop that iterates over each of the GPU vertex buffers and an inner loop which draws each render primitive stored in it. The finished `MyRenderer::onDraw` should look like the following:
+```Java
+@Override
+public void onDrawFrame(GL10 gl10) {
+
+    // Draw over the previous rendered back buffer with 'glClearColor'
+    GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+
+    for(int i = 0; i < vertexBuffers.length; ++i) {
+        VertexBuffer vBuffer = vertexBuffers[i];
+
+        // tell gles to use the `vBuffer` GPU vertex buffer
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vBuffer.glBufferHandle);
+
+        // tell gles how to treat each vertex in the bound buffer vertex buffer
+        GLES20.glVertexAttribPointer(v4PositionAttribute,     // handle to attribute to use for buffer values
+                                     vBuffer.vertexDimension, // number of components per vertex in array
+                                     GLES20.GL_FLOAT,         // type of each component
+                                     false,                   // normalize integers (using floating point so it's ignored)
+                                     0,                       // stride between vertices in buffer (0 means packed data)
+                                     0                        // start offset into buffer in bytes
+                                    );
+        AssertNoGLError();
+
+        // draw each primitive in `vBuffer`
+        int vertexOffset = 0;
+        for(int j = 0; j < vBuffer.bufferObjects.length; ++j) {
+            VertexBuffer.BufferObject vbo = vBuffer.bufferObjects[j];
+
+            GLES20.glDrawArrays(vbo.bufferType,         // Type of primitive (GL_TRIANGLES, etc).  
+                                vertexOffset,           // vertex offset into bound buffer to start drawing 
+                                vbo.numberOfVertices    // number of vertices to draw
+                                );
+            AssertNoGLError();
+
+            vertexOffset+= vbo.numberOfVertices;
+        }
+    }
+}
+```
+
+<br>
+
+---
+
+<br>
+
+The Completed `MyRenderer` should look like:
+```Java
+import android.opengl.GLES20;
+import android.opengl.GLSurfaceView;
+import android.util.Log;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.opengles.GL10;
+
+public class MyRenderer implements GLSurfaceView.Renderer {
+
+    private final String kVertexShaderSource =  "attribute vec4 v4Position;"    +
+                                                "void main() {"                 +
+                                                "   gl_Position = v4Position;"  +
+                                                "}";
+    private int v4PositionAttribute;
+
+
+    private final String kFragmentShaderSource =    "precision mediump float;"  +
+                                                    "uniform vec4 v4Color;"     +
+                                                    "void main() {"             +
+                                                    "   gl_FragColor = v4Color;" +
+                                                    "}";
+    private int v4ColorUniform;
+
+    private int glProgram;               // handle to our GPU executable
+    private int glStatus[] = new int[1]; // used to check for gles compile errors;
+
+    private GLSurfaceView view;
+    private int width, height;
+
+    static private class VertexBuffer {
+
+        public int glBufferHandle;           // handle to the GPU buffer
+        public FloatBuffer vertexBuffer;     // native buffer in RAM
+        public int vertexDimension;          // number of dimensions each vertex is (1,2,3, or 4)
+        public BufferObject bufferObjects[]; // array of objects stored in the vertexBuffer
+
+        static public class BufferObject {
+            public int bufferType;          // gles render type - GL_TRIANGLES, GL_LINES, etc.
+            public int numberOfVertices;    // number of vertices representing the object
+
+            BufferObject(int bufferType_, int numberOfVertices_) {
+                bufferType       = bufferType_;
+                numberOfVertices = numberOfVertices_;
+            }
+        };
+
+        VertexBuffer(int glBufferHandle_, int vertexDimension_,
+                     FloatBuffer vertexBuffer_, BufferObject[] bufferObjects_) {
+
+            glBufferHandle  = glBufferHandle_;
+            vertexDimension = vertexDimension_;
+            vertexBuffer    = vertexBuffer_;
+            bufferObjects   = bufferObjects_;
+
+            // tell gles to attach our gpu buffer
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, // Type of buffer
+                                glBufferHandle          // buffer handle to bind
+                               );
+            AssertNoGLError();
+
+            // upload vertices to the attached GPU buffer
+            GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER,     // Type of buffer
+                                4*vertexBuffer.capacity(),  // size of buffer in bytes (4 bytes in float)
+                                vertexBuffer,               // initialization data
+                                GLES20.GL_STATIC_DRAW       // buffer optimization hint (read only)
+                               );
+            AssertNoGLError();
+        }
+    };
+
+    static private class Triangle extends VertexBuffer {
+        public Triangle(int glBufferHandle) {
+            super(glBufferHandle,
+
+                  2, // 2-dimensional vertices (x, y)
+
+                  // create a native array of vertices for our triangle
+                  AllocateFloatBuffer(new float[] {
+                          -.25f, -.25f, // Vertex 1 (x,y)
+                           .25f, -.25f, // Vertex 2 (x,y)
+                           0f,    .25f  // Vertex 3 (x,y)
+                  }),
+
+                  // Store some meta information about the triangle
+                  new BufferObject[] {
+                          new BufferObject(GLES20.GL_TRIANGLES, // vertex primitive type
+                                           3                    // number of vertices
+                          )
+                  }
+             );
+        }
+    };
+
+    private int glBufferHandles[];
+    private VertexBuffer vertexBuffers[];
+
+    public MyRenderer(GLSurfaceView v) {
+
+        // Cache an reference to the GLSurfaceView we're attached to.
+        // This will allow us to query the height and with of the surface
+        // as soon as our surface is created, but before Android tells us
+        // its dimensions in `onSurfaceChanged` is called.
+        view = v;
+    }
+
+    @Override
+    public void onSurfaceCreated(GL10 gl10, EGLConfig eglConfig) {
+
+        // Cache the initial Surface width and height (We'll use this later)
+        width = view.getWidth();
+        height = view.getHeight();
+
+        // Initialize gles vertex buffers
+        glBufferHandles = CreateGlBuffers(1);
+        vertexBuffers = new VertexBuffer[] {
+                new Triangle(glBufferHandles[0])
+        };
+
+        // Initialize gles context by setting the back buffer clear color to white
+        GLES20.glClearColor(1.f, 1.f, 1.f, 1.f);
+
+        // Setup a gpu program for the gles render pipeline
+        glProgram = CreateGlProgram(kVertexShaderSource, kFragmentShaderSource);
+        InitGlProgram();
+
+        Log("Created Surface: [width: "+width+", height: "+height+"]");
+    }
+
+    @Override
+    public void onSurfaceChanged(GL10 gl10, int newWidth, int newHeight) {
+        Log("Surface Changed [newWidht: "+newWidth+", newHeight: "+newHeight+"]");
+
+        // Update the gles viewport to reflect the new surface width and height.
+        // Note: The glViewport controls the area of the surface that GLES20
+        //       draws to.
+        GLES20.glViewport(0, 0, newWidth, newHeight);
+
+        width = newWidth;
+        height = newHeight;
+    }
+
+    @Override
+    public void onDrawFrame(GL10 gl10) {
+
+        // Draw over the previous rendered back buffer with 'glClearColor'
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+
+        for(int i = 0; i < vertexBuffers.length; ++i) {
+            VertexBuffer vBuffer = vertexBuffers[i];
+
+            // tell gles to use the `vBuffer` GPU vertex buffer
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vBuffer.glBufferHandle);
+
+            // tell gles how to treat each vertex in the bound buffer vertex buffer
+            GLES20.glVertexAttribPointer(v4PositionAttribute,     // handle to attribute to use for buffer values
+                                         vBuffer.vertexDimension, // number of components per vertex in array
+                                         GLES20.GL_FLOAT,         // type of each component
+                                         false,                   // normalize integers (using floating point so it's ignored)
+                                         0,                       // stride between vertices in buffer (0 means packed data)
+                                         0                        // start offset into buffer in bytes
+                                        );
+            AssertNoGLError();
+
+            // draw each primitive in `vBuffer`
+            int vertexOffset = 0;
+            for(int j = 0; j < vBuffer.bufferObjects.length; ++j) {
+                VertexBuffer.BufferObject vbo = vBuffer.bufferObjects[j];
+
+                GLES20.glDrawArrays(vbo.bufferType,         // Type of primitive (GL_TRIANGLES, etc).
+                                    vertexOffset,           // vertex offset into bound buffer to start drawing
+                                    vbo.numberOfVertices    // number of vertices to draw
+                                   );
+                AssertNoGLError();
+
+                vertexOffset+= vbo.numberOfVertices;
+            }
+        }
+    }
+
+    private int[] CreateGlBuffers(int numBuffers) {
+
+        int buffers[] = new int[numBuffers];
+        GLES20.glGenBuffers(numBuffers, // number of buffers to create
+                            buffers,    // location to store buffer handles
+                            0           // start offset into `buffers` to place handles
+                           );
+
+        AssertNoGLError();
+
+        return buffers;
+    }
+
+
+    private int CreateGlProgram(String vertexShaderSource, String fragmentShaderSource) {
+        // compile shader source code to gpu machine code
+        int vertexShader    = CompileShader(GLES20.GL_VERTEX_SHADER, vertexShaderSource),
+            fragmentShader  = CompileShader(GLES20.GL_FRAGMENT_SHADER, fragmentShaderSource);
+
+        // create a gpu render program and attach the vertex shader and fragment shader
+        int program = GLES20.glCreateProgram();
+        GLES20.glAttachShader(program, vertexShader);
+        GLES20.glAttachShader(program, fragmentShader);
+
+        // link the gpu program into an executable
+        GLES20.glLinkProgram(program);
+
+        // check for link program errors
+        GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, glStatus, 0);
+        if(glStatus[0] == GLES20.GL_FALSE) {
+            Panic("Failed to link glProgram | INFO: [ " + GLES20.glGetProgramInfoLog(program) + " ]");
+        }
+
+        // Note: After we link `program` into a GPU executable we no longer
+        //       need to keep the compiled shader object files in RAM taking up
+        //       valuable resources. So we free them from memory below
+
+        // remove references to our shaders
+        // Note: gles wont delete shader objects until we remove all references to them
+        GLES20.glDetachShader(program, vertexShader);
+        GLES20.glDetachShader(program, fragmentShader);
+
+        // delete object files for our shaders
+        GLES20.glDeleteShader(vertexShader);
+        GLES20.glDeleteShader(fragmentShader);
+
+        // return a handle to the compiled gpu program
+        return program;
+    }
+
+    private void InitGlProgram() {
+
+        // Get handle to memory location for `v4Position`
+        v4PositionAttribute = GLES20.glGetAttribLocation(glProgram, "v4Position");
+        AssertNoGLError();
+
+        // Get handle to memory location for `v4Color`
+        v4ColorUniform = GLES20.glGetUniformLocation(glProgram, "v4Color");
+        AssertNoGLError();
+
+        // tell gles to use `glProgram` in the render pipeline
+        GLES20.glUseProgram(glProgram);
+
+        // tell gles to treat `v4PositionAttribute` as a per-vertex array instead as a register
+        GLES20.glEnableVertexAttribArray(v4PositionAttribute);
+
+        // set v4Color to green (R=0, G=1, B=0, A=1)
+        GLES20.glUniform4f(v4ColorUniform, 0, 1, 0, 1);
+    }
+
+    private void DisableGlProgram() {
+
+        // prevent GPU from accessing invalid memory when our GPU program is not in use
+        GLES20.glDisableVertexAttribArray(v4PositionAttribute);
+    }
+
+    private int CompileShader(int type, String source) {
+
+        // Create a new shader
+        // Note: type can be GL_VERTEX_SHADER or GL_FRAGMENT_SHADER
+        int shader = GLES20.glCreateShader(type);
+        GLES20.glShaderSource(shader, source);      // Set shader source code
+        GLES20.glCompileShader(shader);             // Compile shader into gpu code
+
+        // Get shader compile status
+        GLES20.glGetShaderiv(shader,                    // variable shader handle
+                             GLES20.GL_COMPILE_STATUS,  // variable to get
+                             glStatus,                  // array to dump varable to
+                             0                          // offset into array
+                            );
+
+        // check for shader compile errors
+        if(glStatus[0] == GLES20.GL_FALSE) {
+            Panic(  "Failed to compile shader with {\n"+
+                    "\tSOURCE: [\n" +
+                    "\t\t"+source.trim().replace("\n", "\n\t\t")+"\n" +
+                    "\t]\n\n" +
+                    "\tINFO: [\n" +
+                    "\t\t"+GLES20.glGetShaderInfoLog(shader).replace("\n", "\n\t\t")+"\n" +
+                    "\t]\n" +
+                    "}");
+        }
+
+        // return handle to compiled shader
+        return shader;
+    }
+
+    private static FloatBuffer AllocateFloatBuffer(float[] initVals) {
+
+        // create native buffer that is contiguous in native memory (Java buffers can be out of order)
+        // Note: 4 bytes per float
+        FloatBuffer buffer = ByteBuffer.allocateDirect(initVals.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+
+        buffer.put(initVals); // fill buffer with initVals
+        buffer.rewind();      // set buffer pointer to start of buffer
+
+        return buffer;
+    }
+
+
+    private static void Log(String msg) { Log.d("Lab0Renderer - MSG", msg); }
+    private static  void Error(String msg) { Log.e("Lab0Renderer - ERROR", msg); }
+
+    private static void Panic(String msg) {
+        Error(msg);
+        System.exit(1);
+    }
+
+    private static void AssertNoGLError() {
+        int error = GLES20.glGetError();
+        if(error != GLES20.GL_NO_ERROR) {
+            Panic("AssertNoGLError Failed! - GL Error: "+error);
+        }
+    }
+}
+```
