@@ -1,4 +1,4 @@
-#	 OpenGL ES 2.0 Graphics Programming for Android - JAVA
+#    OpenGL ES 2.0 Graphics Programming for Android - JAVA
 
 <br>
 
@@ -127,10 +127,10 @@ Below is a code snippet of how to prepare an Activity for gles:
 ```java
 public class MyActivity extends Activity {
 
-	private MyGLSurfaceView glView;
+    private MyGLSurfaceView glView;
 
-	@Override
-	protected void onCreate(Bundle savedInstanceState) {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         // Instantiate an EGL Surface View
@@ -138,7 +138,7 @@ public class MyActivity extends Activity {
 
         // display the surface
         setContentView(glView);
-	}
+    }
 }
 ```
 
@@ -197,7 +197,7 @@ public class MyRenderer implements GLSurfaceView.Renderer {
         // This will allow us to query the height and with of the surface 
         // as soon as our surface is created, but before Android tells us 
         // its dimensions in `onSurfaceChanged` is called.
- 		view = v;
+        view = v;
     }
 
     @Override
@@ -211,20 +211,20 @@ public class MyRenderer implements GLSurfaceView.Renderer {
         // Note: Color is in 'RGBA'
         GLES20.glClearColor(1.f, 1.f, 1.f, 1.f);
 
-		Log("Created Surface: [width: "+width+", height: "+height+"]");
+        Log("Created Surface: [width: "+width+", height: "+height+"]");
     }
 
     @Override
     public void onSurfaceChanged(GL10 gl10, int newWidth, int newHeight) {
-    	Log("Surface Changed [newWidht: "+newWidth+", newHeight: "+newHeight+"]");
+        Log("Surface Changed [newWidht: "+newWidth+", newHeight: "+newHeight+"]");
 
         // Update the gles viewport to reflect the new surface width and height.
         // Note: The glViewport controls the area of the surface that GLES20
         //       draws to.
-    	GLES20.glViewport(0, 0, newWidth, newHeight);
+        GLES20.glViewport(0, 0, newWidth, newHeight);
 
-    	width = newWidth;
-    	height = newHeight;
+        width = newWidth;
+        height = newHeight;
     }
 
     @Override
