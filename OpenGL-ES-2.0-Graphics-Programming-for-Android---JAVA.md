@@ -131,7 +131,7 @@ public class MyActivity extends Activity {
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
-		super.onCreate(savedInstanceState);
+        super.onCreate(savedInstanceState);
 
         // Instantiate an EGL Surface View
         glView = new MyGLSurfaceView(this);
@@ -429,7 +429,7 @@ static private class Triangle extends VertexBuffer {
                 // Store some meta information about the triangle
                 new BufferObject[] {
                         new BufferObject(GLES20.GL_TRIANGLES, // vertex primitive type
-                                        3                     // number of vertices
+                                         3                    // number of vertices
                         )
                 }
         );
