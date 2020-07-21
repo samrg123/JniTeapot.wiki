@@ -555,11 +555,11 @@ Similar to vertex shaders, fragment shaders are written in GLESSL and as strings
 
 We add the following fragment shader member to `MyRenderer`: 
 ```java
-private final String kFragmentShaderSource =    "precision mediump float;"  +
-                                                "uniform vec4 v4Color;"     +
-                                                "void main() {"             +
-                                                "   gl_FragColor = v4Color;"    +
-                                                "}";
+private final String kFragmentShaderSource = "precision mediump float;"   +
+                                             "uniform vec4 v4Color;"      +
+                                             "void main() {"              +
+                                             "   gl_FragColor = v4Color;" +
+                                             "}";
 ```
 
 > **Note:** Similar to the vertex shader GLESSL provides us with global variables in the fragment shader. On of these variables is a `vec4` called `gl_FragColor` used to determine the RGBA color of a given pixel fragment. In our example each pixel belonging to a single primitive is the same color so we assign `gl_FragColor` to `v4Color` directly and mark `v4Color` as `uniform`. You can read more about global shader variables [Here in section 7](https://www.khronos.org/opengles/sdk/docs/reference_cards/OpenGL-ES-2_0-Reference-card.pdf#page=5) 
@@ -607,14 +607,14 @@ private int CompileShader(int type, String source) {
     
     // check for shader compile errors 
     if(glStatus[0] == GLES20.GL_FALSE) {
-        Panic(  "Failed to compile shader with {\n"+
-                "\tSOURCE: [\n" +
-                "\t\t"+source.trim().replace("\n", "\n\t\t")+"\n" +
-                "\t]\n\n" +
-                "\tINFO: [\n" +
-                "\t\t"+GLES20.glGetShaderInfoLog(shader).replace("\n", "\n\t\t")+"\n" +
-                "\t]\n" +
-                "}");
+        Panic("Failed to compile shader with {\n"+
+              "\tSOURCE: [\n" +
+              "\t\t"+source.trim().replace("\n", "\n\t\t")+"\n" +
+              "\t]\n\n" +
+              "\tINFO: [\n" +
+              "\t\t"+GLES20.glGetShaderInfoLog(shader).replace("\n", "\n\t\t")+"\n" +
+              "\t]\n" +
+              "}");
     }
 
     // return handle to compiled shader
@@ -810,11 +810,11 @@ public class MyRenderer implements GLSurfaceView.Renderer {
     private int v4PositionAttribute;
 
 
-    private final String kFragmentShaderSource =    "precision mediump float;"  +
-                                                    "uniform vec4 v4Color;"     +
-                                                    "void main() {"             +
-                                                    "   gl_FragColor = v4Color;" +
-                                                    "}";
+    private final String kFragmentShaderSource = "precision mediump float;"   +
+                                                 "uniform vec4 v4Color;"      +
+                                                 "void main() {"              +
+                                                 "   gl_FragColor = v4Color;" +
+                                                 "}";
     private int v4ColorUniform;
 
     private int glProgram;               // handle to our GPU executable
@@ -1066,14 +1066,14 @@ public class MyRenderer implements GLSurfaceView.Renderer {
 
         // check for shader compile errors
         if(glStatus[0] == GLES20.GL_FALSE) {
-            Panic(  "Failed to compile shader with {\n"+
-                    "\tSOURCE: [\n" +
-                    "\t\t"+source.trim().replace("\n", "\n\t\t")+"\n" +
-                    "\t]\n\n" +
-                    "\tINFO: [\n" +
-                    "\t\t"+GLES20.glGetShaderInfoLog(shader).replace("\n", "\n\t\t")+"\n" +
-                    "\t]\n" +
-                    "}");
+            Panic("Failed to compile shader with {\n"+
+                  "\tSOURCE: [\n" +
+                  "\t\t"+source.trim().replace("\n", "\n\t\t")+"\n" +
+                  "\t]\n\n" +
+                  "\tINFO: [\n" +
+                  "\t\t"+GLES20.glGetShaderInfoLog(shader).replace("\n", "\n\t\t")+"\n" +
+                  "\t]\n" +
+                  "}");
         }
 
         // return handle to compiled shader
