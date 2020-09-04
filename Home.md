@@ -1,4 +1,4 @@
-Welcome to the labs wiki!
+Welcome to the graphics labs wiki!
 
 ## Resources
 
