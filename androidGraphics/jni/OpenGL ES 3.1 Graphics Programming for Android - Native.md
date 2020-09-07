@@ -8,8 +8,8 @@
 > 2. [Setting up a JNI Build System](#setupBuild)  
 >       2.1 [Installing Android Studio](#installAndroidStudio)  
 >       2.2 [Installing the Android NDK](#installNDK)  
->       2.2 [Setting up CMake](#setupCMake)  
->       2.2 [Setting up Gradle](#setupGradle)  
+>       2.3 [Setting up CMake](#setupCMake)  
+>       2.4 [Setting up Gradle](#setupGradle)  
 >         
 > 3. [Setting up a Native Android App](#setupApp)  
 >       3.1 [Setting up the Manifest files](#setupManifest)  
@@ -57,7 +57,8 @@ Next we'll need to download the Android Native Development Kit (NDK). The NDK in
 <br>
 
 To download the NDK navigate to `File->Settings->Appearance & Behavior->System settings->Android SDK` and click on the `'SDK Tools'`:
-![sdkTools](resources/sdkTools.jpg)
+<!-- ![sdkTools]() -->
+[[resources/sdkTools.jpg]]
 
 <br>
 
@@ -70,7 +71,7 @@ Click `Apply` and follow the installation instructions (This may take a while de
 
 <br>
 
-<a name="setupCMakeLists"></a>
+<a name="setupCMake"></a>
 ### Setting up CMake
 Now that we've installed CMake and the and Android NDK its time to set up a `CMakeLists.txt` build file. This file will instruct CMake what files are included in our native code and how to compile them.
 
