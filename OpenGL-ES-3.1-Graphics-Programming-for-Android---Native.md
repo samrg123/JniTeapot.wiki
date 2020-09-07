@@ -1,5 +1,8 @@
 # OpenGL ES 3.1 Graphics Programming for Android - Native
 
+[[resources/emptyProject.jpg]]
+
+
 <br>
 
 **Table of contents:**
