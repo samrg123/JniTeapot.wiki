@@ -1,6 +1,6 @@
 # OpenGL ES 3.1 Graphics Programming for Android - Native
 
-![EMPTY TEST](resources/emptyProject.JPG)
+[[resources/emptyProject.JPG]]
 
 
 <br>
