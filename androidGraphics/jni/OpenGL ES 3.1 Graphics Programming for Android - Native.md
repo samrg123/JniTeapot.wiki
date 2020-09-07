@@ -1,4 +1,4 @@
-#    OpenGL ES 3.1 Graphics Programming for Android - Native
+# OpenGL ES 3.1 Graphics Programming for Android - Native
 
 <br>
 
@@ -43,6 +43,8 @@ In this section we'll incorporate a [CMake](https://en.wikipedia.org/wiki/CMake)
 Install and setup [Android Studio](https://developer.android.com/studio). After the setup is complete create a new project with `'No Activity'`:
 ![Empty project](resources/emptyProject.jpg)
 
+<br>
+
 Name it `JniDemo` and click `Finish`:
 ![projectName](resources/projectName.jpg)
 
@@ -52,8 +54,12 @@ Name it `JniDemo` and click `Finish`:
 ### Installing the Android NDK
 Next we'll need to download the Android Native Development Kit (NDK). The NDK includes a variety of tools such as the Clang compiler that will help us build and debug native Android Apps.
 
+<br>
+
 To download the NDK navigate to `File->Settings->Appearance & Behavior->System settings->Android SDK` and click on the `'SDK Tools'`:
 ![sdkTools](resources/sdkTools.jpg)
+
+<br>
 
 Click on `'Show Package Details'` in the lower right and check the latest boxes for `'NDK (Side by Side)'` and `'Cmake'`. Make note of the ndk version (you can copy the Version field) as we'll need it later. In my case the version is `'21.3.6528147'`:
 ![ndkPackages](resources/ndkPackages.jpg)
@@ -77,6 +83,8 @@ First right click on
 <a name="setupGradle"></a>
 ### Setting up Gradle
 Android Studio uses [Gradle](https://en.wikipedia.org/wiki/Gradle) to help automate the apk build system. Gradle also handles apk build configurations properties that were previously handled in the `AndroidManifet.xml` file such as minimum and target API version. 
+
+<br>
 
 First make sure that you are using the most recent version of Gradle. Go to `File->Project Structure->Project`, select Gradle Version 6.1.1, and click apply:
 ![Gradle Version](resources/gradleVersion.jpg)
