@@ -1,8 +1,5 @@
 # OpenGL ES 3.1 Graphics Programming for Android - Native
 
-[[/androidGraphics/jni/resources/emptyProject.JPG]]
-
-
 <br>
 
 **Table of contents:**
@@ -14,7 +11,7 @@
 >       2.3 [Setting up CMake](#setupCMake)  
 >       2.4 [Setting up Gradle](#setupGradle)  
 >         
-> 3. [Setting up a Native Android App](#setupApp)  
+> 3. [Setting up a Native Android App - IN PROGRESS!!!](#setupApp)  
 >       3.1 [Setting up the Manifest files](#setupManifest)  
 > 
 > 4. [Initializing OpenGl ES 3.1](#initGles)  
@@ -44,12 +41,12 @@ In this section we'll incorporate a [CMake](https://en.wikipedia.org/wiki/CMake)
 <a name="installAndroidStudio"></a>
 ### Installing Android Studio
 Install and setup [Android Studio](https://developer.android.com/studio). After the setup is complete create a new project with `'No Activity'`:
-[[androidGraphics/jni/resources/emptyProject.JPG]]
+![](resources/images/jniGraphics/emptyProject.JPG)
 
 <br>
 
 Name it `JniDemo` and click `Finish`:
-[[androidGraphics/jni/resources/projectName.JPG]]
+![](resources/images/jniGraphics/projectName.JPG)
 
 <br>
 
@@ -60,12 +57,12 @@ Next we'll need to download the Android Native Development Kit (NDK). The NDK in
 <br>
 
 To download the NDK navigate to `File->Settings->Appearance & Behavior->System settings->Android SDK` and click on the `'SDK Tools'`:
-[[androidGraphics/jni/resources/sdkTools.JPG]]
+![](resources/images/jniGraphics/sdkTools.JPG)
 
 <br>
 
 Click on `'Show Package Details'` in the lower right and check the latest boxes for `'NDK (Side by Side)'` and `'Cmake'`. Make note of the ndk version (you can copy the Version field) as we'll need it later. In my case the version is `'21.3.6528147'`:
-[[androidGraphics/jni/resources/ndkPackages.JPG]]
+![](resources/images/jniGraphics/ndkPackages.JPG)
 
 Click `Apply` and follow the installation instructions (This may take a while depending on your internet connection)
 
@@ -79,21 +76,67 @@ Now that we've installed CMake and the and Android NDK its time to set up a `CMa
 
 <br>
 
-First right click on 
+First Select `'Project Files'` view in the project sidebar:
+![](resources/images/jniGraphics/projectFilesView.JPG) 
+
+<br>
+
+Then navigate to `app/src/main` and create a new directory called `cpp`: 
+![](resources/images/jniGraphics/createCppDir.JPG)
+
+<br>
+
+Create a new file in the `cpp` directory called `CMakeLists.txt`:
+![](resources/images/jniGraphics/createCppFile.JPG) 
+
+<br>
+
+Modify `CMakeLists.txt` to look like the following:
+```Cmake
+# setup C and C++ cmake project
+cmake_minimum_required(VERSION 3.4.1)
+project(JniDemo LANGUAGES C CXX)
+
+# set up common compile options
+set(CMAKE_CXX_FLAGS  "${CMAKE_CXX_FLAGS} -Wall -std=c++2a -fno-exceptions -fno-rtti -fdeclspec -debug")
+
+# build app library
+set(SOURCES JniDemo.cpp)
+add_library(${PROJECT_NAME} SHARED ${SOURCES})
+set_target_properties(${PROJECT_NAME}
+    PROPERTIES
+        OUTPUT_NAME ${PROJECT_NAME}
+)
+
+## link app library
+target_link_libraries(
+    ${PROJECT_NAME}
+    log     # link android log library
+    android # android jni internals
+    EGL     # EGL library
+    GLESv3  # GL3.x library
+)
+```
+> Note: `JniDemo.cpp` will include the source code for our native app. We haven't created it yet. 
+
+> Note: We've linked our source code with a lot of libraries. these libraries take the form of `lib[NAME].so` so linking to `'log'` actually links to `'liblog.so'` which is the library for `'<android/log.h>'`. We will uses these libraries in the source code later, but I've decided to link them in this step for conciseness.
 
 <br>
 
 <a name="setupGradle"></a>
 ### Setting up Gradle
-Android Studio uses [Gradle](https://en.wikipedia.org/wiki/Gradle) to help automate the apk build system. Gradle also handles apk build configurations properties that were previously handled in the `AndroidManifet.xml` file such as minimum and target API version. 
+The last thing we need to do is inform Android Studio to use our `CMakeLists.txt` file in the build processes. Android Studio uses [Gradle](https://en.wikipedia.org/wiki/Gradle) to automate the apk build system. So we'll modify its configuration file to include our Cmake file. 
+
+> Note: Gradle also handles apk build configurations properties that were previously handled in the `AndroidManifet.xml` file such as minimum and target API version. 
 
 <br>
 
-First make sure that you are using the most recent version of Gradle. Go to `File->Project Structure->Project`, select Gradle Version 6.1.1, and click apply:
-![Gradle Version](resources/gradleVersion.jpg)
+First make sure that you are using the most recent version of Gradle. Go to `File->Project Structure->Project`, select `'Gradle Version 6.6.1'`, and click apply:
+![](resources/images/jniGraphics/gradleVersion.JPG)
 
+<br>
 
-To enable native code in Gradle, modify the `app/build.gradle` file to look like the following: 
+Next, modify the `'app/build.gradle'` file to look like the following: 
 ```Gradle
 apply plugin: 'com.android.application'
 
@@ -108,8 +151,12 @@ android {
         versionCode 1
         versionName "1.0"
 
+        ndkVersion '21.3.6528147' // Note: make sure this matches your ndk version number from installing the NDK
         externalNativeBuild {
             cmake {
+                version '3.10.2'
+                file 'src/main/cpp/CMakeLists.txt'
+
                 arguments   "-DANDROID_TOOLCHAIN=clang",
                             "-DANDROID_STL=c++_static" //Compile libc++ into the binary to avoid compatibility issues
             }
@@ -130,22 +177,16 @@ android {
     }
 }
 
-ndkVersion '21.3.6528147'
-externalNativeBuild {
-    cmake {
-        version '3.10.2'
-        path file('src/main/cpp/CMakeLists.txt')
-    }
-}
-
 dependencies {
     implementation fileTree(dir: "libs", include: ["*.jar"])
 }
 ```
-> Note: There are two build.gradle file: `app/build.gradle` and `build.gradle`. you must modify `app/build.gradle`
+> Note: There are two build.gradle file: `app/build.gradle` and `build.gradle`. You must modify `app/build.gradle`, it should look similar to the code above.
+
+<br>
 
 Once modified you must resync Gradle with the current project. There should be a drop down notification prompting you to click *`sync now`*. Alternatively you can click on the picture of the elephant in the upper right toolbar: 
-![Gradle Sync Button](resources/gradleSync.jpg)
+![](resources/images/jniGraphics/gradleSync.JPG)
 
 
 <br>
