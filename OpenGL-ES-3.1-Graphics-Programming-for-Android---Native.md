@@ -1,5 +1,8 @@
 # OpenGL ES 3.1 Graphics Programming for Android - Native
 
+![](androidGraphics/jni/resources/emptyProject.JPG)
+
+
 <br>
 
 **Table of contents:**
