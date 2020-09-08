@@ -1,10 +1,5 @@
 # OpenGL ES 3.1 Graphics Programming for Android - Native
 
-![](androidGraphics/jni/resources/emptyProject.JPG)
-
-
-<br>
-
 **Table of contents:**
 ---
 > 1. [Overview of JNI](#overview)  
@@ -23,9 +18,6 @@
 >       4.1 [Creating an EGL Context](#ceateEGLContext)  
 >
 > 5. [Project Files - IN PROGRESS!!!](#files)  
-
-<br>
-
 ---
 
 <br>
@@ -258,11 +250,9 @@ We'll modify the existing `'app/src/main/AndroidManifest.xml'` file to require s
 
 <a name="createJavaInterface"></a>
 ### Creating a Java Interface
-JNI works by compiling our native code into a shared library (Windows calls these DLLs). This library is then loaded can then be loaded into memory and linked to native Java functions at runtime.
+JNI works by compiling our native code into a shared library (Windows calls these DLLs). This library is then loaded can then be loaded into memory and linked to native Java functions at runtime. To start out we'll create a static `App` class that loads our native code's library during Java's static initialization. 
 
-<br>
-
-To start out we'll create a static `App` class that loads our native code's library during Java's static initialization. Right click on the `'src/main/java/com/eecs487/jniDemo'` folder and create a new Java class:
+Right click on the `'src/main/java/com/eecs487/jniDemo'` folder and create a new Java class:
 ![](resources/jniGraphics/images/javaClass.jpg)
 
 Select `'Class'` from the drop down, name it `App`, and press Enter:
@@ -360,5 +350,5 @@ public class JniActivity extends Activity {
 
 ```
 
-<a name="createJavaInterface"></a>
+<a name="createNativeInterface"></a>
 ### Creating a Native Interface
