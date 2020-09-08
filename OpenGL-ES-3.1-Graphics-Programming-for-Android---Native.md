@@ -46,7 +46,7 @@ If your haven't already, install and setup [Android Studio](https://developer.an
 Name it `JniDemo` and click `Finish`:
 ![](resources/jniGraphics/images/projectName.jpg)
 
-> Note: if you're using a different domain than `'eecs487'` then replace the package name: `'com.eecs487.jnidemo'` with: `'com.[YOUR DOMAIN].jnidemo'`. And whenever I refer to: `'eecs487'` in the tutorial replace it with: `'[YOUR DOMAIN]'`.
+> **Note:** if you're using a different domain than `'eecs487'` then replace the package name: `'com.eecs487.jnidemo'` with: `'com.[YOUR DOMAIN].jnidemo'`. And whenever I refer to: `'eecs487'` in the tutorial replace it with: `'[YOUR DOMAIN]'`.
 
 <br>
 
@@ -66,7 +66,7 @@ Click on `'Show Package Details'` in the lower right and check the latest boxes 
 
 Click `Apply` and follow the installation instructions (This may take a while depending on your internet connection)
 
-> Note: if you have an intel processor you may also want to check `'Intel x86 Emulator Accelerator (HAXM installer)'` which will speed up the android emulator emulator.
+> **Note:** if you have an intel processor you may also want to check `'Intel x86 Emulator Accelerator (HAXM installer)'` which will speed up the android emulator emulator.
 
 <br>
 
@@ -117,9 +117,9 @@ target_link_libraries(
     GLESv3  # GL3.x library
 )
 ```
-> Note: `jniDemo.cpp` will include the source code for our native app. We haven't created it yet. 
+> **Note:** `jniDemo.cpp` will include the source code for our native app. We haven't created it yet. 
 
-> Note: We've linked our source code with a lot of libraries. these libraries take the form of `lib[NAME].so` so linking to `'log'` actually links to `'liblog.so'` which is the library for `'<android/log.h>'`. We will uses these libraries in the source code later, but I've decided to link them in this step for conciseness.
+> **Note:** We've linked our source code with a lot of libraries. these libraries take the form of `lib[NAME].so` so linking to `'log'` actually links to `'liblog.so'` which is the library for `'<android/log.h>'`. We will uses these libraries in the source code later, but I've decided to link them in this step for conciseness.
 
 <br>
 
@@ -127,7 +127,7 @@ target_link_libraries(
 ### Setting up Gradle
 The last thing we need to do is inform Android Studio to use our `CMakeLists.txt` file in the build processes. Android Studio uses [Gradle](https://en.wikipedia.org/wiki/Gradle) to automate the apk build system. So we'll modify its configuration file to include our Cmake file. 
 
-> Note: Gradle also handles apk build configurations properties that were previously handled in the `AndroidManifet.xml` file such as minimum and target API version. 
+> **Note:** Gradle also handles apk build configurations properties that were previously handled in the `AndroidManifet.xml` file such as minimum and target API version. 
 
 <br>
 
@@ -181,7 +181,7 @@ dependencies {
     implementation fileTree(dir: "libs", include: ["*.jar"])
 }
 ```
-> Note: There are two build.gradle file: `app/build.gradle` and `build.gradle`. You must modify `app/build.gradle`, it should look similar to the code above.
+> **Note:** There are two build.gradle file: `app/build.gradle` and `build.gradle`. You must modify `app/build.gradle`, it should look similar to the code above.
 
 <br>
 
@@ -244,7 +244,7 @@ We'll modify the existing `'app/src/main/AndroidManifest.xml'` file to require s
 </manifest>
 ```
 
-> Note: the `'android:name'` fields for the `application` and `activity` tab should be red. Android Studio is just warning us that those java files don't exist yet. We'll create them next.
+> **Note:** the `'android:name'` fields for the `application` and `activity` tab should be red. Android Studio is just warning us that those java files don't exist yet. We'll create them next.
 
 <br>
 
@@ -309,9 +309,9 @@ public class App {
     }
 }
 ```
-> Note: do not remove the generated `'package com.eecs487.jnidemo;'` line on the top of the `App.java` file, just modify the content of the `App` interface. I'll be leaving out `package` statements for the sake of brevity. The complete project files can be found at the end of the tutorial if you'd like to download them. 
+> **Note:** do not remove the generated `'package com.eecs487.jnidemo;'` line on the top of the `App.java` file, just modify the content of the `App` interface. I'll be leaving out `package` statements for the sake of brevity. The complete project files can be found at the end of the tutorial if you'd like to download them. 
 
-> Note: `NativeInit()` will be defined in native code in the next section.  
+> **Note:** `NativeInit()` will be defined in native code in the next section.  
 
 <br>
 
