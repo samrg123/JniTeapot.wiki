@@ -9,17 +9,20 @@
 ---
 > 1. [Overview of JNI](#overview)  
 > 2. [Setting up a JNI Build System](#setupBuild)  
->       2.1 [Installing Android Studio](#installAndroidStudio)  
+>       2.1 [Creating an Empty Project](#createProject)  
 >       2.2 [Installing the Android NDK](#installNDK)  
 >       2.3 [Setting up CMake](#setupCMake)  
 >       2.4 [Setting up Gradle](#setupGradle)  
 >         
-> 3. [Setting up a Native Android App - IN PROGRESS!!!](#setupApp)  
->       3.1 [Setting up the Manifest files](#setupManifest)  
+> 3. [Setting up a Native Android App](#setupApp)  
+>       3.1 [Setting up the Manifest File](#setupManifest)    
+>       3.2 [Creating a Java Interface](#createJavaInterface)  
+>       3.3 [Creating a Native Interface  - IN PROGRESS!!!](#createNativeInterface)    
 > 
-> 4. [Initializing OpenGl ES 3.1](#initGles)  
+> 4. [Initializing OpenGl ES 3.1 - IN PROGRESS!!!](#initGles)  
 >       4.1 [Creating an EGL Context](#ceateEGLContext)  
-
+>
+> 5. [Project Files - IN PROGRESS!!!](#files)  
 
 <br>
 
@@ -41,15 +44,17 @@ In this section we'll incorporate a [CMake](https://en.wikipedia.org/wiki/CMake)
 
 <br>
 
-<a name="installAndroidStudio"></a>
-### Installing Android Studio
-Install and setup [Android Studio](https://developer.android.com/studio). After the setup is complete create a new project with `'No Activity'`:
-![](resources/images/jniGraphics/emptyProject.JPG)
+<a name="createProject"></a>
+### Creating an Empty Project
+If your haven't already, install and setup [Android Studio](https://developer.android.com/studio). After the setup is complete create a new project with `'No Activity'`:
+![](resources/jniGraphics/images/emptyProject.jpg)
 
 <br>
 
 Name it `JniDemo` and click `Finish`:
-![](resources/images/jniGraphics/projectName.JPG)
+![](resources/jniGraphics/images/projectName.jpg)
+
+> Note: if you're using a different domain than `'eecs487'` then replace the package name: `'com.eecs487.jnidemo'` with: `'com.[YOUR DOMAIN].jnidemo'`. And whenever I refer to: `'eecs487'` in the tutorial replace it with: `'[YOUR DOMAIN]'`.
 
 <br>
 
@@ -60,12 +65,12 @@ Next we'll need to download the Android Native Development Kit (NDK). The NDK in
 <br>
 
 To download the NDK navigate to `File->Settings->Appearance & Behavior->System settings->Android SDK` and click on the `'SDK Tools'`:
-![](resources/images/jniGraphics/sdkTools.JPG)
+![](resources/jniGraphics/images/sdkTools.jpg)
 
 <br>
 
 Click on `'Show Package Details'` in the lower right and check the latest boxes for `'NDK (Side by Side)'` and `'Cmake'`. Make note of the ndk version (you can copy the Version field) as we'll need it later. In my case the version is `'21.3.6528147'`:
-![](resources/images/jniGraphics/ndkPackages.JPG)
+![](resources/jniGraphics/images/ndkPackages.jpg)
 
 Click `Apply` and follow the installation instructions (This may take a while depending on your internet connection)
 
@@ -80,17 +85,17 @@ Now that we've installed CMake and the and Android NDK its time to set up a `CMa
 <br>
 
 First Select `'Project Files'` view in the project sidebar:
-![](resources/images/jniGraphics/projectFilesView.JPG) 
+![](resources/jniGraphics/images/projectFilesView.jpg) 
 
 <br>
 
 Then navigate to `app/src/main` and create a new directory called `cpp`: 
-![](resources/images/jniGraphics/createCppDir.JPG)
+![](resources/jniGraphics/images/createCppDir.jpg)
 
 <br>
 
 Create a new file in the `cpp` directory called `CMakeLists.txt`:
-![](resources/images/jniGraphics/createCppFile.JPG) 
+![](resources/jniGraphics/images/createCppFile.jpg) 
 
 <br>
 
@@ -135,7 +140,7 @@ The last thing we need to do is inform Android Studio to use our `CMakeLists.txt
 <br>
 
 First make sure that you are using the most recent version of Gradle. Go to `File->Project Structure->Project`, select `'Gradle Version 6.6.1'`, and click apply:
-![](resources/images/jniGraphics/gradleVersion.JPG)
+![](resources/jniGraphics/images/gradleVersion.jpg)
 
 <br>
 
@@ -188,8 +193,8 @@ dependencies {
 
 <br>
 
-Once modified you must resync Gradle with the current project. There should be a drop down notification prompting you to click *`sync now`*. Alternatively you can click on the picture of the elephant in the upper right toolbar: 
-![](resources/images/jniGraphics/gradleSync.JPG)
+Once modified you must resync Gradle with the current project. There should be a drop down notification prompting you to click `'sync now'`. Alternatively you can click on the picture of the elephant in the upper right toolbar: 
+![](resources/jniGraphics/images/gradleSync.jpg)
 
 
 <br>
@@ -197,22 +202,100 @@ Once modified you must resync Gradle with the current project. There should be a
 
 <a name="setupApp"></a>
 ## Setting up a native Android App:
-Due to the nature of Android we cannot launch native app directly. Instead we must create a wrapper Java app that calls into our native code. This may seem undesirable at first, but it allows you to Initialize your app in Java and then call into lower level native code when needed and simplifies things such as app layout.  
+Due to the nature of Android we cannot launch native app directly. Instead we must create a wrapper Java app that calls into our native code. This may seem undesirable at first, but it allows you to Initialize your app in Java and then call into lower level native code when needed which simplifies things like app layout.  
 
 <br>
 
-By default android logging is a little tedious so to get started we'll create a easier to use interface that can be shared across multiple Java classes. The finished `App` interface should look like: 
-```Java
-public interface App {
+<a name="setupManifest"></a>
+### Setting up the Manifest file:
+In this section we'll setup the Android Manifest file. This file contains meta data about our app and instructs the Google Play store and Android operating system how to display and launch the app.
 
-	static void Log(String msg)   { Log.i(LogPrefixStr("MSG"), msg); }
-	static void Warn(String msg)  { Log.w(LogPrefixStr("WARN"), msg); }
-	static void Error(String msg) { Log.e(LogPrefixStr("ERROR"), msg); }
+<br>
+
+We'll modify the existing `'app/src/main/AndroidManifest.xml'` file to require support for OpenGL ES 3.1 and add an icon for our application in the app drawer:
+```xml
+<manifest
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.eecs487.jnidemo"
+>
+    <!-- Require support for OpenGL ES 3.1 -->
+    <uses-feature android:glEsVersion="0x00030001" />
+
+    <application
+        android:name="com.eecs487.jnidemo.JniApplication"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme"
+    >
+
+        <!-- Note: 'android:configChanges' prevents the app from restarting
+                    when the listed configurations change -->
+        <activity
+            android:name="com.eecs487.jnidemo.JniTeapotActivity"
+            android:label="@string/app_name"
+            android:configChanges="orientation|screenLayout|screenSize|keyboardHidden"
+            android:screenOrientation="sensorLandscape"
+        >
+
+            <!-- Make 'JniTeapotActivity' the main activity and add it to the app drawer -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+    </application>
+</manifest>
+```
+
+> Note: the `'android:name'` fields for the `application` and `activity` tab should be red. Android Studio is just warning us that those java files don't exist yet. We'll create them next.
+
+<br>
+
+<a name="createJavaInterface"></a>
+### Creating a Java Interface
+JNI works by compiling our native code into a shared library (Windows calls these DLLs). This library is then loaded can then be loaded into memory and linked to native Java functions at runtime.
+
+<br>
+
+To start out we'll create a static `App` class that loads our native code's library during Java's static initialization. Right click on the `'src/main/java/com/eecs487/jniDemo'` folder and create a new Java class:
+![](resources/jniGraphics/images/javaClass.jpg)
+
+Select `'Class'` from the drop down, name it `App`, and press Enter:
+![](resources/jniGraphics/images/createAppClass.jpg)
+
+<br>
+
+Once created modify the `App` class to look like the following:  
+```Java
+import android.util.Log;
+public class App {
+
+	// Load native library at static initialization
+	static final String kNativeLibrary = "jniDemo";
+	static {
+		System.loadLibrary(kNativeLibrary);
+		Log("Loaded native library: "+kNativeLibrary);
+	}
+
+	// function pointers to native code
+	static native void NativeInit();
 
 	static void Panic(String msg) {
 		Error(msg);
 		System.exit(1);
 	}
+
+    // Note: Android logging is a little tedious by default and doesn't provide
+    //       include the logging call site so I've addeded some logging functions
+    //       that do.
+	static void Log(String msg)   { Log.i(LogPrefixStr("MSG"), msg); }
+	static void Warn(String msg)  { Log.w(LogPrefixStr("WARN"), msg); }
+	static void Error(String msg) { Log.e(LogPrefixStr("ERROR"), msg); }
 
 	static String LogPrefixStr(String suffix) {
 		StackTraceElement trace[] = Thread.currentThread().getStackTrace();
@@ -222,6 +305,9 @@ public interface App {
 		//          trace[2] is LogPrefixStr,
 		//          trace[3] is log call
 		//          trace[4] is log call caller <- what we want
+
+        // Note: our app's messages can get easily lost in all the others 
+        //       so I've prefixed them with `=>` to make them easier to find
 
 		final int callerIndex = 4;
 		if(trace.length < callerIndex) {
@@ -233,17 +319,18 @@ public interface App {
 	}
 }
 ```
+> Note: do not remove the generated `'package com.eecs487.jnidemo;'` line on the top of the `App.java` file, just modify the content of the `App` interface. I'll be leaving out `package` statements for the sake of brevity. The complete project files can be found at the end of the tutorial if you'd like to download them. 
+
+> Note: `NativeInit()` will be defined in native code in the next section.  
 
 <br>
 
-We can then create a default App:
+Next well create an Android `Application` wrapper class that won't be used for much now, but later will forward Android application events such as [`Application.onLowMemory`](https://developer.android.com/reference/android/app/Application#onLowMemory()) to our native code. 
+
+Create a Java class called `JniApplication` in `'src/main/java/com/eecs487/jnidemo'` and define it like so: 
 ```Java
-package com.eecs487.demo;
-
 import android.app.Application;
-
-public class JniApplication extends Application
-							implements App {
+public class JniApplication extends Application {
 
 	public void onCreate() {
 		super.onCreate();
@@ -254,54 +341,24 @@ public class JniApplication extends Application
 
 <Br>
 
-And default Activity:
-```Java
-package com.eecs487.demo;
+Finally we'll create an Android `Activity` wrapper class which will handle the initializing our native code.
 
+Create a Java class called `JniActivity` in `'src/main/java/com/eecs487/jnidemo'` and define it like so: 
+```Java
+import android.os.Bundle;
 import android.app.Activity;
 
-public class JniActivity extends Activity
-                         implements App {
+public class JniActivity extends Activity {
 
 	public void onCreate(Bundle savedState) {
 		super.onCreate(savedState);
-		App.Log("Created Activity");
+        App.Log("Created Activity");
+        
+        App.NativeInit();
     }
 }
 
 ```
 
-
-<!-- In this section we will set up a Java app that calls into native code.  -->
-
-
-```xml
-    <application
-        android:name="com.eecs487.jniDemo.JniApp"
-        android:allowBackup="false"
-        android:fullBackupContent="false"
-        android:supportsRtl="true"
-        android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_round"
-        android:theme="@style/AppTheme"
-    >
-
-        <!-- Note: android:configChanges prevents the app from restarting 
-                    when the listed configurations change -->
-        <activity android:name="com.eecs487.jniDemo.JniActivity"
-                  android:label="@string/app_name"
-                  android:configChanges="orientation|screenLayout|screenSize|keyboardHidden" 
-        >
-
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-
-        </activity>
-
-    </application>
-```
-
-
+<a name="createJavaInterface"></a>
+### Creating a Native Interface
