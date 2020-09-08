@@ -109,7 +109,7 @@ project(JniDemo LANGUAGES C CXX)
 set(CMAKE_CXX_FLAGS  "${CMAKE_CXX_FLAGS} -Wall -std=c++2a -fno-exceptions -fno-rtti -fdeclspec -debug")
 
 # build app library
-set(SOURCES JniDemo.cpp)
+set(SOURCES jniDemo.cpp)
 add_library(${PROJECT_NAME} SHARED ${SOURCES})
 set_target_properties(${PROJECT_NAME}
     PROPERTIES
@@ -125,7 +125,7 @@ target_link_libraries(
     GLESv3  # GL3.x library
 )
 ```
-> Note: `JniDemo.cpp` will include the source code for our native app. We haven't created it yet. 
+> Note: `jniDemo.cpp` will include the source code for our native app. We haven't created it yet. 
 
 > Note: We've linked our source code with a lot of libraries. these libraries take the form of `lib[NAME].so` so linking to `'log'` actually links to `'liblog.so'` which is the library for `'<android/log.h>'`. We will uses these libraries in the source code later, but I've decided to link them in this step for conciseness.
 
@@ -275,48 +275,48 @@ Once created modify the `App` class to look like the following:
 import android.util.Log;
 public class App {
 
-	// Load native library at static initialization
-	static final String kNativeLibrary = "jniDemo";
-	static {
-		System.loadLibrary(kNativeLibrary);
-		Log("Loaded native library: "+kNativeLibrary);
-	}
+    // Load native library at static initialization
+    static final String kNativeLibrary = "jniDemo";
+    static {
+        System.loadLibrary(kNativeLibrary);
+        Log("Loaded native library: "+kNativeLibrary);
+    }
 
-	// function pointers to native code
-	static native void NativeInit();
+    // function pointers to native code
+    static native void NativeInit();
 
-	static void Panic(String msg) {
-		Error(msg);
-		System.exit(1);
-	}
+    static void Panic(String msg) {
+        Error(msg);
+        System.exit(1);
+    }
 
     // Note: Android logging is a little tedious by default and doesn't provide
     //       include the logging call site so I've addeded some logging functions
     //       that do.
-	static void Log(String msg)   { Log.i(LogPrefixStr("MSG"), msg); }
-	static void Warn(String msg)  { Log.w(LogPrefixStr("WARN"), msg); }
-	static void Error(String msg) { Log.e(LogPrefixStr("ERROR"), msg); }
+    static void Log(String msg)   { Log.i(LogPrefixStr("MSG"), msg); }
+    static void Warn(String msg)  { Log.w(LogPrefixStr("WARN"), msg); }
+    static void Error(String msg) { Log.e(LogPrefixStr("ERROR"), msg); }
 
-	static String LogPrefixStr(String suffix) {
-		StackTraceElement trace[] = Thread.currentThread().getStackTrace();
+    static String LogPrefixStr(String suffix) {
+        StackTraceElement trace[] = Thread.currentThread().getStackTrace();
 
-		// Note:    trace[0] is native thread,
-		//          trace[1] is java thread,
-		//          trace[2] is LogPrefixStr,
-		//          trace[3] is log call
-		//          trace[4] is log call caller <- what we want
+        // Note:    trace[0] is native thread,
+        //          trace[1] is java thread,
+        //          trace[2] is LogPrefixStr,
+        //          trace[3] is log call
+        //          trace[4] is log call caller <- what we want
 
         // Note: our app's messages can get easily lost in all the others 
         //       so I've prefixed them with `=>` to make them easier to find
 
-		final int callerIndex = 4;
-		if(trace.length < callerIndex) {
-			return " => UnknownClass.UnknownMethod:UnknownLine - " + suffix;
-		}
+        final int callerIndex = 4;
+        if(trace.length < callerIndex) {
+            return " => UnknownClass.UnknownMethod:UnknownLine - " + suffix;
+        }
 
-		StackTraceElement caller = trace[callerIndex];
-		return " => "+caller.getClassName()+"."+caller.getMethodName()+":"+caller.getLineNumber()+" - "+suffix;
-	}
+        StackTraceElement caller = trace[callerIndex];
+        return " => "+caller.getClassName()+"."+caller.getMethodName()+":"+caller.getLineNumber()+" - "+suffix;
+    }
 }
 ```
 > Note: do not remove the generated `'package com.eecs487.jnidemo;'` line on the top of the `App.java` file, just modify the content of the `App` interface. I'll be leaving out `package` statements for the sake of brevity. The complete project files can be found at the end of the tutorial if you'd like to download them. 
@@ -332,10 +332,10 @@ Create a Java class called `JniApplication` in `'src/main/java/com/eecs487/jnide
 import android.app.Application;
 public class JniApplication extends Application {
 
-	public void onCreate() {
-		super.onCreate();
-		App.Log("Created application");
-	}
+    public void onCreate() {
+        super.onCreate();
+        App.Log("Created application");
+    }
 }
 ```
 
@@ -350,8 +350,8 @@ import android.app.Activity;
 
 public class JniActivity extends Activity {
 
-	public void onCreate(Bundle savedState) {
-		super.onCreate(savedState);
+    public void onCreate(Bundle savedState) {
+        super.onCreate(savedState);
         App.Log("Created Activity");
         
         App.NativeInit();
