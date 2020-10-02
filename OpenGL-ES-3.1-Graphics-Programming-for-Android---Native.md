@@ -12,7 +12,7 @@
 > 3. [Setting up a Native Android App](#setupApp)  
 >       3.1 [Setting up the Manifest File](#setupManifest)    
 >       3.2 [Creating a Java Interface](#createJavaInterface)  
->       3.3 [Creating a Native Interface  - IN PROGRESS!!!](#createNativeInterface)    
+>       3.3 [Creating a Native Interface](#createNativeInterface)    
 > 
 > 4. [Initializing OpenGl ES 3.1 - IN PROGRESS!!!](#initGles)  
 >       4.1 [Creating an EGL Context](#ceateEGLContext)  
@@ -155,11 +155,18 @@ android {
         externalNativeBuild {
             cmake {
                 version '3.10.2'
-                file 'src/main/cpp/CMakeLists.txt'
 
                 arguments   "-DANDROID_TOOLCHAIN=clang",
                             "-DANDROID_STL=c++_static" //Compile libc++ into the binary to avoid compatibility issues
             }
+        }
+    }
+
+    //Note: This is confusing, but Cmake arguments must be defined in 'android.defaultConfig.externalNativeBuild' while
+    //      the CMake path must be defined in 'android.externalNativeBuild' (they're different properties)
+    externalNativeBuild {
+        cmake {
+            path 'src/main/cpp/CMakeLists.txt'
         }
     }
 
@@ -179,6 +186,7 @@ android {
 
 dependencies {
     implementation fileTree(dir: "libs", include: ["*.jar"])
+    implementation "androidx.appcompat:appcompat:1.2.0"
 }
 ```
 > **Note:** There are two build.gradle file: `app/build.gradle` and `build.gradle`. You must modify `app/build.gradle`, it should look similar to the code above.
@@ -226,7 +234,7 @@ We'll modify the existing `'app/src/main/AndroidManifest.xml'` file to require s
         <!-- Note: 'android:configChanges' prevents the app from restarting
                     when the listed configurations change -->
         <activity
-            android:name="com.eecs487.jnidemo.JniTeapotActivity"
+            android:name="com.eecs487.jnidemo.JniActivity"
             android:label="@string/app_name"
             android:configChanges="orientation|screenLayout|screenSize|keyboardHidden"
             android:screenOrientation="sensorLandscape"
@@ -280,9 +288,8 @@ public class App {
         System.exit(1);
     }
 
-    // Note: Android logging is a little tedious by default and doesn't provide
-    //       include the logging call site so I've addeded some logging functions
-    //       that do.
+    // Note: Android logging is a little tedious by default and doesn't include
+    //       the logging call site so I've addeded some logging functions that do.
     static void Log(String msg)   { Log.i(LogPrefixStr("MSG"), msg); }
     static void Warn(String msg)  { Log.w(LogPrefixStr("WARN"), msg); }
     static void Error(String msg) { Log.e(LogPrefixStr("ERROR"), msg); }
@@ -352,3 +359,32 @@ public class JniActivity extends Activity {
 
 <a name="createNativeInterface"></a>
 ### Creating a Native Interface
+In this section we'll implement the native backend that gets called into by the Java wrapper 
+
+To start off, right click on the `cpp` folder and create a new C++ source file and name it `JniDemo.cpp`:
+![](resources/jniGraphics/images/createCppSource.jpg)
+
+<br>
+
+Java maps each native function with the following symbol: `Java_[PACKAGE]_[CLASS]_[METHOD]` where `[PACKAGE]` and `[CLASS]` correspond to the Java package and class where the native function was declared and `[METHOD]` refers to he native function name. In our example the only native function we've declared in Java is `App.NativeInit` so we'll define `Java_com_eecs487_jnidemo_App_NativeInit` in `JniDemo.cpp`:
+
+```C++
+#include <jni.h> //JNI declarations
+
+// Macro to remove boiler plate
+#define JFunc(jMethod) JNIEXPORT JNICALL Java_com_eecs487_jnidemo_App_ ##jMethod
+
+
+// disable C++ name mangling on export symbols
+extern "C" {
+
+    //Note: this gets expanded into: 'void JNIEXPORT JNICALL Java_com_eecs487_jnidemo_App_NativeInit()'
+    void JFunc(NativeInit)(JNIEnv* env, jclass class_) {
+
+    }
+}
+```
+
+> **Note:** Because C doesn't support dots '.' in function names, `[PACKAGE]` replaces them with underscores '_' 
+
+> **Note:** `JNIEXPORT` marks the function visible for library export and `JNICALL` ensures that our JNI functions use a standard calling convention (this is normally just the standard C calling convention).
