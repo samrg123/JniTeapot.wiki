@@ -1,4 +1,6 @@
 
+This page will explain how to write a camera texture to cubemap faces in order to use the cubemap to achieve real-time reflections. It uses the camera texture, the camera view matrix, and the cubemap object. 
+
 Our cubemap gets written every frame in jniTeapot.cpp. It gets the camera image from the Arwrapper, and calls a function in GlSkybox to update it:
 
 ```
