@@ -13,9 +13,11 @@
 >       3.1 [Setting up the Manifest File](#setupManifest)    
 >       3.2 [Creating a Java Interface](#createJavaInterface)  
 >       3.3 [Creating a Native Interface](#createNativeInterface)    
+>       3.4 [Creating a Native logger](#createNativeLogger)    
 > 
 > 4. [Initializing OpenGl ES 3.1](#initGles)  
->       4.1 [Creating an EGL Context](#ceateEGLContext)  
+>       4.1 [Setting up Assertions](#assertions)  
+>       4.2 [Creating an EGL Context](#ceateEGLContext)  
 >
 > 5. [Project Files - IN PROGRESS!!!](#files)  
 ---
@@ -41,7 +43,7 @@ In this section we'll incorporate a [CMake](https://en.wikipedia.org/wiki/CMake)
 <br>
 
 <a name="createProject"></a>
-### Creating an Empty Project
+### 2.1 Creating an Empty Project
 If your haven't already, install and setup [Android Studio](https://developer.android.com/studio). After the setup is complete create a new project with `'No Activity'`:
 ![](resources/jniGraphics/images/emptyProject.jpg)
 
@@ -55,7 +57,7 @@ Name it `JniDemo` and click `Finish`:
 <br>
 
 <a name="installNDK"></a>
-### Installing the Android NDK
+### 2.2 Installing the Android NDK
 Next we'll need to download the Android Native Development Kit (NDK). The NDK includes a variety of tools such as the Clang compiler that will help us build and debug native Android Apps.
 
 <br>
@@ -75,7 +77,7 @@ Click `Apply` and follow the installation instructions (This may take a while de
 <br>
 
 <a name="setupCMake"></a>
-### Setting up CMake
+### 2.3 Setting up CMake
 Now that we've installed CMake and the and Android NDK its time to set up a `CMakeLists.txt` build file. This file will instruct CMake what files are included in our native code and how to compile them.
 
 <br>
@@ -128,7 +130,7 @@ target_link_libraries(
 <br>
 
 <a name="setupGradle"></a>
-### Setting up Gradle
+### 2.4 Setting up Gradle
 The last thing we need to do is inform Android Studio to use our `CMakeLists.txt` file in the build processes. Android Studio uses [Gradle](https://en.wikipedia.org/wiki/Gradle) to automate the apk build system. So we'll modify its configuration file to include our Cmake file. 
 
 > **Note:** Gradle also handles apk build configurations properties that were previously handled in the `AndroidManifet.xml` file such as minimum and target API version. 
@@ -205,13 +207,13 @@ Once modified you must resync Gradle with the current project. There should be a
 
 
 <a name="setupApp"></a>
-## Section 2: Setting up a native Android App
+## Section 3: Setting up a native Android App
 Due to the nature of Android we cannot launch native app directly. Instead we must create a wrapper Java app that calls into our native code. This may seem undesirable at first, but it allows you to Initialize your app in Java and then call into lower level native code when needed which simplifies things like app layout.  
 
 <br>
 
 <a name="setupManifest"></a>
-### Setting up the Manifest file:
+### 3.1 Setting up the Manifest file:
 In this section we'll setup the Android Manifest file. This file contains meta data about our app and instructs the Google Play store and Android operating system how to display and launch the app.
 
 <br>
@@ -261,7 +263,7 @@ We'll modify the existing `'app/src/main/AndroidManifest.xml'` file to require s
 <br>
 
 <a name="createJavaInterface"></a>
-### Creating a Java Interface
+### 3.2 Creating a Java Interface
 JNI works by compiling our native code into a shared library (Windows calls these DLLs). This library is then loaded can then be loaded into memory and linked to native Java functions at runtime. To start out we'll create a static `App` class that loads our native code's library during Java's static initialization. 
 
 Right click on the `'src/main/java/com/eecs487/jniDemo'` folder and create a new Java class:
@@ -362,8 +364,10 @@ public class JniActivity extends Activity {
 
 ```
 
+<br>
+
 <a name="createNativeInterface"></a>
-### Creating a Native Interface
+### 3.3 Creating a Native Interface
 In this section we'll implement the native backend that gets called into by the Java wrapper 
 
 To start off, right click on the `cpp` folder and create a new C++ source file and name it `JniDemo.cpp`:
@@ -432,6 +436,56 @@ You can also use the `'=>'` sentinel to filter the logs and see only the ones we
  ![](resources/jniGraphics/images/logcatFilter.jpg)
 
 
+<br>
+
+<a name="createNativeLogger"></a>
+### 3.4 Setting up a native logger
+Now that the app is up and running and you know how to view messages logged from Java we can get working on setting up an interface for logging messages from within native code. For this we'll create a new `C++ Header file` in the `'cpp'` folder. Name it `'log.h'` and add the following code:
+
+```c++
+#pragma once
+
+#include <android/log.h>
+
+enum LogLevel: char { LOG_LEVEL_MSG = 1, LOG_LEVEL_WARN, LOG_LEVEL_ERROR };
+
+constexpr unsigned int LogType(LogLevel logLevel, char options = 0, short payload = 0) {
+    return (int(logLevel)<<24) | (int(options)<<16) | (payload & 0xFFFF);
+}
+
+constexpr android_LogPriority AndroidLogPriority(unsigned int logType) {
+    return (logType>>24 == LOG_LEVEL_ERROR) ?  ANDROID_LOG_ERROR :
+           (logType>>24 == LOG_LEVEL_WARN)  ?  ANDROID_LOG_WARN :
+           ANDROID_LOG_INFO;
+}
+
+constexpr const char* LogLevelStr(unsigned int logType) {
+    return (logType>>24) == LOG_LEVEL_MSG 	? "MSG" :
+           (logType>>24) == LOG_LEVEL_WARN  ? "WARN" :
+           (logType>>24) == LOG_LEVEL_ERROR ? "ERROR" : "UNKNOWN";
+}
+
+#define STRINGIFY(x) #x
+#define CALL_SITE_FMT __FILE__ ":" STRINGIFY(__LINE__) " [%s]"
+
+//Note: clang uses non-preprocessor string for __FUNCTION__ so we cant concat it with other string literals
+#define LOG_FMT_(callSiteFmt, fmtStr) callSiteFmt " - %s: { " fmtStr " }\n"
+#define LOG_ARGS_(funcStr, typeStr, ...) funcStr, typeStr, ##__VA_ARGS__
+
+#define LogStr_(type, fmt, ...) __android_log_print(AndroidLogPriority(type), " => JNI Native Logger", fmt, __VA_ARGS__)
+
+#define Log(fmt, ...)	LogStr_(LogType(LOG_LEVEL_MSG),   LOG_FMT_(CALL_SITE_FMT, fmt), LOG_ARGS_(__func__, LogLevelStr(LogType(LOG_LEVEL_MSG)), ##__VA_ARGS__))
+#define Warn(fmt, ...)	LogStr_(LogType(LOG_LEVEL_WARN),  LOG_FMT_(CALL_SITE_FMT, fmt), LOG_ARGS_(__func__, LogLevelStr(LogType(LOG_LEVEL_WARN)), ##__VA_ARGS__))
+#define Error(fmt, ...) LogStr_(LogType(LOG_LEVEL_ERROR), LOG_FMT_(CALL_SITE_FMT, fmt), LOG_ARGS_(__func__, LogLevelStr(LogType(LOG_LEVEL_ERROR)), ##__VA_ARGS__))
+
+```
+
+> **Note:** The `#pragma once` line at the top of the file acts as an 'include guard' and prevents the header file from being included more than once throughout the project. For the sake of brevity we will be defining functions in header files for this project and if `#pragma once` is omited from them you will likely run into multiple definition compile errors.   
+
+<br>
+
+With this code we can now output messages to logcat using the `Log`, `Warn`, and `Error` macros. These macros expect a `printf` style format string and a variable number of arguments. For example calling `Log("x:%d", 5)` will output the message `'x:5'`. We will use these logging methods extensively in the next section to make sure there are no errors while setting up an OpenGl context.
+
 
 <br>
 
@@ -442,5 +496,126 @@ You can also use the `'=>'` sentinel to filter the logs and see only the ones we
 <a name="initGles"></a>
 ## Section 4: Initializing OpenGl ES 3.1
 
-Congratulations! You've successfully implemented a native Android app. Now that we've finished setting up the Java-Native interface we can start working on creating an OpenGl ES context we can use to draw to the screen. 
+Congratulations! You've successfully implemented a native Android app. Now that we've finished setting up the Java-Native interface we can start working on creating an EGL context we can use to draw to the screen.
+
+> **Note:** OpenGL only defines a specification for how 3D objects should be rendered and doesn't say for how the operating system should handle GPU memory or draw images to the screen. Instead the Khonos group has defined a separate specification called *EGL* which serves as an interface between the operating system and OpenGL. EGL defines a way for how the operating system should manage GPU memory and draw images to the screen in a manor consistent with how OpenGL expects it.   
+
+<br>
+
+<a name="assertions"></a>
+### 4.1 Setting up Assertions
+There are many errors that may occur while creating an EGL context. To make sure that everything is initialized correctly we will add some more macros to the `log.h` file that can be used to check whether or not an error occurred. 
+
+First we will add a macro that will be able to halt the debugger and print out an error message to logcat if a given condition evaluates false:
+
+```c++
+#define RUNTIME_ASSERT(condition, msg, ...) {                                  										            \
+    const bool conditionVal = condition;                                              									        \
+    if(!conditionVal) {                                                         									            \
+        Error("\n\tRuntime assertion Failed {\n\t\tMSG: [" msg "]\n\t\tcondition: [" #condition "]\n\t}\n", ##__VA_ARGS__); 	\
+        __builtin_trap(); /*send SIGTRAP to debugger to cause break in execution*/								                \
+    }                                                                           									            \
+}
+```
+
+
+<br>
+
+Next we will add some macros that can check to see whether or not an EGL or OpenGL error has occurred:
+```c++
+#define GL_ASSERT_INDENT "\n\t\t\t"
+#define GL_ASSERT_END GL_ASSERT_INDENT "}\n\t\t"
+
+#define GlContextAssertNoError_(name, errorFunc, errorMsg, ...) {    \
+    int error_;                                                      \
+    RUNTIME_ASSERT(!(error_ = errorFunc()),                          \
+                    GL_ASSERT_INDENT name " failed {"                \
+                    GL_ASSERT_INDENT "\tMSG: " errorMsg              \
+                    GL_ASSERT_INDENT "\t" #errorFunc ": %d [0x%08x]" \
+                    GL_ASSERT_END,                                   \
+                    ##__VA_ARGS__, error_, error_);                  \
+}
+
+#define GlContextAssert_(name, errorFunc, condition, errorMsg, ...) { \
+    int error_;                                                       \
+    RUNTIME_ASSERT((condition) || (error_ = errorFunc(), false),      \
+                    GL_ASSERT_INDENT name " failed {"                 \
+                    GL_ASSERT_INDENT "\tMSG: " errorMsg               \
+                    GL_ASSERT_INDENT "\t" #errorFunc": %d [0x%08x]"   \
+                    GL_ASSERT_END,                                    \
+                    ##__VA_ARGS__, error_, error_);                   \
+}
+
+#define GlContextAssertValue_(name, errorFunc, value, trueValue, errorMsg, ...) {       \
+    int error_;                                                                         \
+    RUNTIME_ASSERT((value) == (trueValue) || (error_ = errorFunc(), false),             \
+                    GL_ASSERT_INDENT name " failed {"                                   \
+                    GL_ASSERT_INDENT "\tMSG: " errorMsg                                 \
+                    GL_ASSERT_INDENT "\t:" #errorFunc " %d [0x%08x]"                    \
+                    GL_ASSERT_INDENT "\tvalue: %d [0x%08x]"                             \
+                    GL_ASSERT_INDENT "\ttrueValue: %d [0x%08x]"                         \
+                    GL_ASSERT_END,                                                      \
+                    ##__VA_ARGS__, error_, error_, value, value, trueValue, trueValue); \
+}
+
+#define EglAssertNoError(errorMsg, ...) GlContextAssertNoError_("EglAssertNoError", eglGetError, errorMsg, ##__VA_ARGS__)
+#define GlAssertNoError(errorMsg,  ...) GlContextAssertNoError_("GlAssertNoError",  glGetError,  errorMsg, ##__VA_ARGS__)
+
+#define EglAssert(condition, errorMsg, ...) GlContextAssert_("EglAssert", eglGetError, condition, errorMsg, ##__VA_ARGS__)
+#define GlAssert(condition,  errorMsg, ...) GlContextAssert_("GlAssert",  glGetError,  condition, errorMsg, ##__VA_ARGS__)
+
+#define EglAssertTrue(val, errorMsg, ...) GlContextAssertValue_("EglAssertTrue", eglGetError, val, EGL_TRUE, errorMsg, ##__VA_ARGS__)
+#define GlAssertTrue(val,  errorMsg, ...) GlContextAssertValue_("GlAssertTrue",  glGetError,  val, GL_TRUE,  errorMsg, ##__VA_ARGS__)
+```
+
+<br>
+
+<a name="ceateEGLContext"></a>
+### 4.2 Creating an EGL Context
+
+With the ability to check whether or not an EGL and openGL error has occurred we are all clear to begin creating an EGL context. To do this we will create a `c++ Header File` in the `'cpp'` folder and call it `'GlContext.h'`. Inside this header file we'll define a new `GlContext` class to look like the following: 
+
+```c++
+#pragma once
+
+#include "log.h"
+
+#include <EGL/egl.h>
+#include <GLES3/gl31.h>
+#include <android/native_window.h> //C version of android.view.Surface
+
+class GlContext {
+    public:
+        static constexpr GLuint kGlesMajorVersion = 3,
+                                kGlesMinorVersion = 1;
+        
+        static constexpr EGLint kRGBAChanelBitDepth = 4;
+        static constexpr EGLint kZBufferBitDepth = 24;
+        static constexpr EGLint kStencilBitDepth = 0;
+        static constexpr EGLint kMsaaSamples = 0;
+        
+        static constexpr EGLint kSwapInterval = 0; // 0 for no-vsync, 1-for vsync, n-for vsync buffing
+    
+    private:
+        
+        ANativeWindow* nativeWindow = nullptr;
+        
+        EGLDisplay eglDisplay = EGL_NO_DISPLAY;
+        EGLSurface eglSurface = EGL_NO_SURFACE;
+        EGLContext eglContext = EGL_NO_CONTEXT;
+        EGLConfig  eglConfig  = nullptr;
+        
+        EGLint eglWidth, eglHeight;
+
+};
+```
+
+<br>
+
+Here the `public constexpr` variables will be used to control what type of context is created and used throughout the project. Feel free to mess around with them once everything is up and running. The private variables will be used to store context state for the functions we'll write after this. 
+
+> **Note:** As of the time of writing this the Android emulator only supports GLES 3.0 in Google Play images and GLES 3.1 in non Google Play images. 
+
+<br>
+
 
