@@ -14,7 +14,7 @@
 >       3.2 [Creating a Java Interface](#createJavaInterface)  
 >       3.3 [Creating a Native Interface](#createNativeInterface)    
 > 
-> 4. [Initializing OpenGl ES 3.1 - IN PROGRESS!!!](#initGles)  
+> 4. [Initializing OpenGl ES 3.1](#initGles)  
 >       4.1 [Creating an EGL Context](#ceateEGLContext)  
 >
 > 5. [Project Files - IN PROGRESS!!!](#files)  
@@ -23,15 +23,19 @@
 <br>
 
 <a name="overview"></a>
-## Overview of JNI:
+## Section 1: Overview of JNI
 The Java programming language is designed to be platform independent. Java achieves this by compiling code down to an intermediate machine code language called *Byte Code*. This byte code is then translated or recompiled into native machine code at runtime via a platform specific JVM (Java Virtual Machine)<sup>*</sup>. While there's been many improvements to JVM over the years, translating Byte Code at runtime is inherently slower than executing native machine code directly. Similarly, the platform independence of Java masks platform specific features effectively limiting the range of Java programs. To counteract these issues the Java language has defined a standard interface which allows JVM's to execute native machine code that comes bundled with a Java program. This interface is called the JNI(Java Native Interface).
 
 <small><sup>*</sup> Android breaks the Java convention by compiling Byte Code into native code during app installation. This one time translation is performed by the Android Runtime (ART) which takes the place of the JVM and serves as a debugging and memory manager layer during the apps execution.</small>
 
 <br>
 
+---
+
+<br>
+
 <a name="setupBuild"></a>
-## Setting up a JNI Build System:
+## Section 2: Setting up a JNI Build System
 In this section we'll incorporate a [CMake](https://en.wikipedia.org/wiki/CMake) build system into Android Studio that will compile native C++ code using the [Clang](https://en.wikipedia.org/wiki/Clang) compiler. 
 
 <br>
@@ -201,7 +205,7 @@ Once modified you must resync Gradle with the current project. There should be a
 
 
 <a name="setupApp"></a>
-## Setting up a native Android App:
+## Section 2: Setting up a native Android App
 Due to the nature of Android we cannot launch native app directly. Instead we must create a wrapper Java app that calls into our native code. This may seem undesirable at first, but it allows you to Initialize your app in Java and then call into lower level native code when needed which simplifies things like app layout.  
 
 <br>
@@ -274,7 +278,7 @@ import android.util.Log;
 public class App {
 
     // Load native library at static initialization
-    static final String kNativeLibrary = "jniDemo";
+    static final String kNativeLibrary = "JniDemo";
     static {
         System.loadLibrary(kNativeLibrary);
         Log("Loaded native library: "+kNativeLibrary);
@@ -336,6 +340,7 @@ public class JniApplication extends Application {
 }
 ```
 
+
 <Br>
 
 Finally we'll create an Android `Activity` wrapper class which will handle the initializing our native code.
@@ -388,3 +393,54 @@ extern "C" {
 > **Note:** Because C doesn't support dots '.' in function names, `[PACKAGE]` replaces them with underscores '_' 
 
 > **Note:** `JNIEXPORT` marks the function visible for library export and `JNICALL` ensures that our JNI functions use a standard calling convention (this is normally just the standard C calling convention).
+
+<br>
+
+At this point you should be able to compile and run the app by clicking the run icon:
+
+![](resources/jniGraphics/images/runProgram.jpg)
+
+<br>
+
+If you do you should be greeted with a blank white screen:
+
+![](resources/jniGraphics/images/appBlank.jpg)
+
+<br>
+
+> **Note:** you can drastically speed up the amount of time it takes to launch the app by turning off the native debug. Doing so will prevent your app from halting at breakpoints and inspecting variables, but is still often worth the time savings.
+>   
+> To turn off the native debugger click on the app dropdown:
+![](resources/jniGraphics/images/editConfig.jpg)
+<br>
+<br>
+And select `'Java Only'` in the `'Debugger'` tab:
+![](resources/jniGraphics/images/changeDebugType.jpg)
+<br>
+<br>
+You can re-enable native debugging by selecting `'Native Only'` or `'Both'` from the dropdown.
+
+<br>
+
+If you Click ont the `'Logcat'` tab in android studio you should be able to see the messages we printed:
+
+![](resources/jniGraphics/images/logcat.jpg)
+
+<br>
+
+You can also use the `'=>'` sentinel to filter the logs and see only the ones we produced:
+ ![](resources/jniGraphics/images/logcatFilter.jpg)
+
+
+
+<br>
+
+---
+
+<br>
+
+<a name="initGles"></a>
+## Section 4: Initializing OpenGl ES 3.1
+
+Congratulations! You've successfully implemented a native Android app. Now that we've finished setting up the Java-Native interface we can start working on creating an OpenGl ES context we can use to draw to the screen. 
+
