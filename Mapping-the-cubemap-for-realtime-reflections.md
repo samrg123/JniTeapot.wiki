@@ -20,14 +20,14 @@ struct {
     
     const char* images[6];
 ```
-Then, each time we get a new image from the camera, we attempt to write all part of this camera background to all 6 faces. This gets done vertex and fragment shaders in GLSkybox. 
+Then, each time we get a new image from the camera, we attempt to write part of this camera background to all 6 faces. This gets done vertex and fragment shaders in GLSkybox. 
 
 The vertex shader calculates which position of the camera image each face should write to. This gets a bit tricky, since a cubemap is 3d, while each face of the cubemap and the camera image is 2d. Thus, we have to convert each position in each face of the cubemap into a "fakeWorldPos". This fakeWorldPos is the position of each cubemap vertex in 3d space. This translation is different for each face. We used the following graphic to convert these positions to 3 positions, sourced here: https://www.khronos.org/opengl/wiki/Cubemap_Texture
 
 
 ![CubeMapAxes](resources/jniGraphics/images/CubeMapAxes.png)
 
-In our vertex shader, we passed in which facce we were on, and did the conversion based off of it:
+In our vertex shader, we passed in which face we were on, and did the conversion based off of it:
 ```
  //X
 "   if (i_face == 0) { fakeWorldPos = vec4(1., -a_Position.y, -a_Position.x, 0.); }"
