@@ -18,6 +18,7 @@
 > 4. [Initializing OpenGl ES 3.1](#initGles)  
 >       4.1 [Setting up Assertions](#assertions)  
 >       4.2 [Creating an EGL Context](#ceateEGLContext)  
+>       4.3 [Creating a render thread](#createRenderThread)  
 >
 > 5. [Project Files - IN PROGRESS!!!](#files)  
 ---
@@ -570,6 +571,10 @@ Next we will add some macros that can check to see whether or not an EGL or Open
 
 <br>
 
+>**Note:** We use macros instead of functions for logging and assertions so that we can forward the line and function from where they were invoked.  
+
+<br>
+
 <a name="ceateEGLContext"></a>
 ### 4.2 Creating an EGL Context
 
@@ -582,7 +587,7 @@ With the ability to check whether or not an EGL and openGL error has occurred we
 
 #include <EGL/egl.h>
 #include <GLES3/gl31.h>
-#include <android/native_window.h> //C version of android.view.Surface
+#include <android/native_window.h>
 
 class GlContext {
     public:
@@ -617,5 +622,194 @@ Here the `public constexpr` variables will be used to control what type of conte
 > **Note:** As of the time of writing this the Android emulator only supports GLES 3.0 in Google Play images and GLES 3.1 in non Google Play images. 
 
 <br>
+
+On a high level initializing EGL works by associating a display, surface, and render thread with a context. As you may have guessed a display represents a *physical<sup>*</sup>* device capable of showing an image. A surface represents a buffer that can draw to and read by the display. And the render thread is the thread currently writing to the surface. To help EGL accomplish these tasks a context bundles up all of our rendering settings and stores the current EGL state.
+
+>**\* Note:** Although displays usually represent a physical device they can also represent a virtual device emulated in software. This could is especially useful when connecting displays over a network. 
+
+<br>
+
+To assist the Initialization of EGL we'll define some private helper:
+```c++
+static inline
+EGLDisplay GetEglDisplay() {
+    EGLDisplay display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    
+    EGLint majorVersion, minorVersion;
+    EglAssertTrue(eglInitialize(display, &majorVersion, &minorVersion), "Failed to initialize egl display");
+    
+    Log("Initialized EGL Display { display: %p, version: %d.%d }", display, majorVersion, minorVersion);
+    return display;
+}
+
+inline
+EGLSurface CreateEglSurface(const EGLDisplay& display, const EGLConfig& config, int* outWidth, int* outHeight) {
+    
+    EGLSurface surface = eglCreateWindowSurface(display, config, nativeWindow, NULL);
+    EglAssert(surface != EGL_NO_SURFACE, "Failed to create eglSurface { window: %p, display: %d, config: %d }", nativeWindow, display, config);
+    
+    EglAssertTrue(eglSurfaceAttrib(display, surface, EGL_SWAP_BEHAVIOR, EGL_BUFFER_DESTROYED),
+                    "Failed to set EGL_BUFFER_DESTROYED surface attribute { window %p, display: %d, config: %d, surface: %d }",
+                    nativeWindow, display, config, surface);
+    
+    eglQuerySurface(display, surface, EGL_WIDTH, outWidth);
+    eglQuerySurface(display, surface, EGL_HEIGHT, outHeight);
+    
+    Log("Created EGL surface { window: %p, display: %d, config: %p, surface: %p, width: %u, height: %u}",
+        nativeWindow, display, config, surface, *outWidth, *outHeight);
+    
+    return surface;
+}
+
+static inline
+EGLConfig GetEglConfig(const EGLDisplay& display) {
+    static const EGLint attribs[] = {
+        EGL_RENDERABLE_TYPE, (kGlesMajorVersion >= 3 ? EGL_OPENGL_ES3_BIT : kGlesMajorVersion >= 2 ? EGL_OPENGL_ES2_BIT : EGL_OPENGL_ES_BIT),
+        EGL_RED_SIZE,   kRGBAChanelBitDepth,
+        EGL_GREEN_SIZE, kRGBAChanelBitDepth,
+        EGL_BLUE_SIZE,  kRGBAChanelBitDepth,
+        EGL_ALPHA_SIZE, kRGBAChanelBitDepth,
+        EGL_COLOR_BUFFER_TYPE, EGL_RGB_BUFFER,
+        EGL_DEPTH_SIZE, kZBufferBitDepth,
+        EGL_STENCIL_SIZE, kStencilBitDepth,
+        EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+        EGL_SAMPLE_BUFFERS, (kMsaaSamples ? 1 : 0), //Max of 1 msaa buffer allowed
+        EGL_SAMPLES, kMsaaSamples,
+        EGL_NONE
+    };
+    
+    EGLConfig config;
+    EGLint numConfigs;
+    EglAssertTrue(eglChooseConfig(display, attribs, &config, 1, &numConfigs), "Failed to get compatible egl configuration { display: %d }", display);
+    EglAssert(numConfigs, "No compatible egl configuration { display: %d }", display);
+    
+    Log("Selected EGL config { config: %p, display: %d, kRGBAChanelBitDepth: %d, kZBufferBitDepth: %d, kStencilBitDepth: %d, kMsaaSamples: %d }",
+        config, display, kRGBAChanelBitDepth, kZBufferBitDepth, kStencilBitDepth, kMsaaSamples );
+    
+    return config;
+}
+
+static inline
+EGLContext CreateAndBindEglContext(const EGLDisplay& display, const EGLConfig& config, const EGLSurface& surface) {
+    const EGLint contexAttribs[] = {
+        EGL_CONTEXT_MAJOR_VERSION, kGlesMajorVersion,
+        EGL_CONTEXT_MINOR_VERSION, kGlesMinorVersion,
+        EGL_NONE
+    };
+    
+    EGLContext context = eglCreateContext(display, config, NULL, contexAttribs);
+    EglAssert(context != EGL_NO_CONTEXT, "Failed to make eglContext { display: %d, config: %p }", display, config);
+    
+    // bind egl to our thread - needs to be done to set swap interval
+    EglAssertTrue(eglMakeCurrent(display, surface, surface, context), "Failed to bind egl surface to thread");
+    
+    // set swap interval
+    EglAssertTrue(eglSwapInterval(display, kSwapInterval), "Failed to set swap interval { display: %p, context: %p, inverval: %d }", display, context, kSwapInterval);
+    
+    Log("Created EGL context { display: %d, config: %p, context: %p }", display, config, context);
+    return context;
+}
+```
+
+<br>
+
+And the respective private methods to clean them up:
+```c++
+static inline
+void FreeContext(const EGLDisplay& display, const EGLContext& context) {
+    EglAssertTrue(eglDestroyContext(display, context), "Failed to destroy EGL Context { display: %d, context: %p }", display, context);
+}
+static inline
+void FreeSurface(const EGLDisplay& display, const EGLSurface& surface) {
+    EglAssertTrue(eglDestroySurface(display, surface), "Failed to destroy EGL Surface { display: %d, surface: %p }", display, surface);
+}
+
+static inline
+void FreeDisplay(const EGLDisplay& display) {
+    EglAssertTrue(eglTerminate(display), "Failed to destroy Terminate EGL Display { display: %d }", display);
+}
+```
+
+<br>
+
+Here `GetEglDisplay` returns the default display associated with the device.<br>
+`GetEglConfig` returns a display configuration consistent with our `public constexpr` variables.<br>
+`CreateEglSurface` returns a surface that is formatted by the provided `EGLConfig` and `EGLDisplay`.<br>
+And `CreateAndBindEglContext` creates a context associated with the provided `EGLDisplay`, `EGLSurface`, and `EGLConfig` and attaches our current thread to it.
+
+<br>
+
+Now that we have defined all of the intermediate steps needed to initialize an EGL context we can combine them all into a single public method:
+```c++
+void Init(ANativeWindow* window) {
+    nativeWindow = window;
+
+    // Initialize EGL
+    eglDisplay = GetEglDisplay();
+    eglConfig = GetEglConfig(eglDisplay);
+    eglSurface = CreateEglSurface(eglDisplay, eglConfig, &eglWidth, &eglHeight);
+
+    eglContext = CreateAndBindEglContext(eglDisplay, eglConfig, eglSurface);
+
+    Log("Finished Initializing GLES version: %s", (const char*)glGetString(GL_VERSION));
+}
+```
+
+<br>
+
+We'll also define a public method that can clean up our context:
+```c++
+inline
+void Shutdown() {
+    eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    FreeContext(eglDisplay, eglContext);
+    FreeSurface(eglDisplay, eglSurface);
+    FreeDisplay(eglDisplay);
+}
+```
+
+<br>
+
+Finally we'll add a robust public method that tells EGL to send our surface to the display:
+```c++
+// Returns false if context was recreated
+bool SwapBuffers() {
+    if(eglSwapBuffers(eglDisplay, eglSurface) == EGL_TRUE) return true;
+
+    GLint error = eglGetError();
+    switch(error) {
+        case EGL_CONTEXT_LOST: //lost context due to memory purge
+            Warn("eglContext was purged from memory - Recreating");
+            FreeContext(eglDisplay, eglContext);
+            eglContext = CreateAndBindEglContext(eglDisplay, eglConfig, eglDisplay);
+            break;
+
+        case EGL_BAD_SURFACE:
+            Warn("eglSurface is invalid! - Recreating");
+            FreeSurface(eglDisplay, eglSurface);
+            eglSurface = CreateEglSurface(eglDisplay, eglConfig, &eglWidth, &eglHeight);
+            break;
+
+        // EGL_BAD_DISPLAY or EGL_NOT_INITIALIZED
+        default:
+            RUNTIME_ASSERT(error == EGL_BAD_DISPLAY || error == EGL_NOT_INITIALIZED, "Unknown EGL SwapBuffers error: %d", error);
+
+            Warn("eglDisplay is invalid! - Recreating");
+            FreeContext(eglDisplay, eglContext);
+            FreeSurface(eglDisplay, eglSurface);
+            FreeDisplay(eglDisplay);
+            Init(nativeWindow);
+            break;
+    }
+
+    eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext);
+    return false;
+}
+```
+
+<br>
+
+<a name="createRenderThread"></a>
+### 4.3 Creating a Render Thread
 
 
