@@ -416,13 +416,13 @@ If you do you should be greeted with a blank white screen:
 > **Note:** you can drastically speed up the amount of time it takes to launch the app by turning off the native debug. Doing so will prevent your app from halting at breakpoints and inspecting variables, but is still often worth the time savings.
 >   
 > To turn off the native debugger click on the app dropdown:
-![](resources/jniGraphics/images/editConfig.jpg)
-<br>
-<br>
+> ![](resources/jniGraphics/images/editConfig.jpg)
+> <br>
+> <br>
 > And select `'Java Only'` in the `'Debugger'` tab:
-![](resources/jniGraphics/images/changeDebugType.jpg)
-<br>
-<br>
+> ![](resources/jniGraphics/images/changeDebugType.jpg)
+> <br>
+> <br>
 > You can re-enable native debugging by selecting `'Native Only'` or `'Both'` from the dropdown.
 
 <br>
