@@ -419,11 +419,11 @@ If you do you should be greeted with a blank white screen:
 ![](resources/jniGraphics/images/editConfig.jpg)
 <br>
 <br>
-And select `'Java Only'` in the `'Debugger'` tab:
+> And select `'Java Only'` in the `'Debugger'` tab:
 ![](resources/jniGraphics/images/changeDebugType.jpg)
 <br>
 <br>
-You can re-enable native debugging by selecting `'Native Only'` or `'Both'` from the dropdown.
+> You can re-enable native debugging by selecting `'Native Only'` or `'Both'` from the dropdown.
 
 <br>
 
