@@ -9,9 +9,21 @@
 > 2. [JniTeapot High Level Overview](#overview)
 >   
 > 3. [Programming Reference](#reference)  
->       3.1 [ArWrapper](#ref_arWrapper)  
->       3.2 [GlObject](#ref_glObject)  
->       3.3 [GlSkybox](#ref_glSkybox)  
+>       3.1 [GlContext](#ref_glContext)  
+>       3.2 [GlText](#ref_glText)  
+>       3.3 [GlObject](#ref_glObject)    
+>       3.4 [GlTransform](#ref_glTransform)   
+>       3.5 [GlCamera](#ref_glCamera)   
+>       3.6 [GlSkybox](#ref_glSkybox)   
+>       3.7 [GlUtil](#ref_glUtil)     
+>       3.8 [JNITeapot](#ref_jniTeapot)     
+>       3.9 [ArWrapper](#ref_arWrapper)  
+>       3.10 [Log](#ref_log)     
+>       3.11 [Panic](#ref_panic)     
+>       3.12 [Timer](#ref_timer)    
+>       3.13 [Memory](#ref_memory)  
+>       3.14 [FileManager](#ref_fileManager) 
+ 
 >
 > 4. [Useful Resources](#resources)  
 >       4.1 [Math](#res_math)      
@@ -131,10 +143,263 @@ For a more in depth look of our code and shaders, see [Mapping the cubemap for r
 <a name="reference"></a>
 ## Section 3: JniTeapot Code Reference:
 
-Our project is made up of GlObjects, which are rendered in AR by the ARWrapper class. 
+Our project is made up of GlObjects, which are rendered with a GlSkybox for reflections. All AR functionality is handled by ARWrapper, including getting device pose and background camera texture.
+
+<a name="ref_glContext"></a>
+### GlContext.h:
+
+GlContext handles the majority of the global OpenGL context, including helper functions to create shaders, VBOs, and cubemaps.
+
+```c++
+void Init(ANativeWindow* window);
+```
+Initializes the EGL surface and context based on the Android Native Window passed in.
+
+
+```c++
+inline void Shutdown()
+```
+Cleans up all OpenGL related resources, including the context, surface, and display. 
+
+```c++
+static inline GLuint CreateShader(GLuint type, const char* source)
+```
+Uses `glCreateShader`, `glShaderSource`, and `glCompileShader` to compile a shader with the given type and source, and returns a GLuint referring to the newly created shader.
+
+```c++
+static GLuint CreateGlProgram(const char* vertexSource, const char* fragmentSource)
+```
+Calls `CreateShader` on both the vertex and fragment shaders, and then links them. Returns the combined program.
+
+```c++
+static inline void VertexAttribPointerArray(GLuint attribIndex, GLuint dataType, uint32 bytes, const void* pointer) 
+```
+Uploads an array of vertex attributes. Consider using a uniform block instead. 
+
+```c++
+bool SwapBuffers()
+```
+SwapBuffers wraps `eglSwapBuffers` and recreates the context if necessary. Returns false if the context needed to be recreated.
+
+```c++
+static GLuint LoadCubemap(const char* (&images)[6], int &size)
+```
+Loads 6 PNG images  positive/negative X, Y, Z directions) into a OpenGL cubemap texture using `FileManager` and `lodepng`. Returns the ID of the newly created cubemap texture.
+
+<br>
+
+<a name="ref_glText"></a>
+### GlText.h:
+
+GlText.h is a class designed to render and draw strings to the screen.
+
+<br>
+
+#### Public Types:
+
+```c++
+struct alignas(8) StringAttrib
+```
+A struct used to specifiy how a string is drawn on the screen.
+
+| Field                             | Default Value                         |  Description      |
+| :---                              |   :---                                |  :---             |
+| `Vec2<float> scale`               | `GlText::kDefaultStringAttribScale`   |  The x,y scale used to draw text to the screen |
+| `uint32 rgba`                     | `GlText::kDefaultStringAttribRGBA`    |  The Red,Blue,Green,Alpha color used to draw text on the screen |
+| `float depth`                     | `GlText::kDefaultStringAttribDepth`   |  The z value used to order strings on the screen in the range [-1,1]. Strings with larger depth values are rendered on top of strings with smaller depth values. If the depth value is outside of the [-1,1] range, the string won't be drawn. |
+
+<br>
+
+```c++
+struct RenderParams
+```
+A struct used to specify how a font will be rendered.
+
+| Field                             | Default Value                         |  Description                                      |
+| :---                              |   :---                                |  :---                                             |
+| `StringAttrib renderStringAttrib` | `GlText::kDefaultRenderStringAttrib`  |  The initial `StringAttributes` used to draw text to the screen.  |
+| `StringAttrib extraStringAttrib`  | `GlText::kDefaultExtraStringAttrib`   |  The number of extra `StringAttributes` reserved for rendering strings on the screen. This value effectivley determinines the maximum number of different string styles that can be displayed on the screen in a single Draw call.  |
+| `uint16 targetGlyphSize`          | `GlText::kDefaultGlyphSize`           |  The target font glyph height and width used to render the font atlas.  |
+| `uchar startChar`                 | `GlText::kDefaultStartChar`           |  The first character used in the range [startChar, endChar] used to rendered to the font atlas.  |
+| `uchar endChar`                   | `GlText::kDefaultEndChar`             |  The last character used in the range [startChar, endChar] used to rendered to the font atlas.  |
+| `uchar unknownChar`               | `GlText::kDefaultUnknownChar`         |  The last character used to display characters not in the [startChar, endChar] range.  |
+
+
+#### Constructor:
+```c++
+GlText(GlContext* context, const char* assetPath, int fontIndex = 0)
+```
+Constructs a GlText object
+
+| Parameter     | In/Out    | Description   |
+| :---          | :---:     | :---          |
+| `context`     | In        | The gl        |
+| `assestPath`  | In        | The asset path to the font file used to render text (Ex. "myfont.ttf")               |
+| `fontIndex`   | In        | The specific font to use from the in font asset. In  
+for many font formats you should leave this as 0 |
+
+**Returns:** GlText instance 
+
+<br>
+
+#### Public Metods:
+
+```c++
+void RenderTexture(const RenderParams& params)
+```
+
+| Parameter     | In/Out    | Description   |
+| :---          | :---:     | :---          |
+| `params`      | In        | Refrence to GlText::RenderParams struct used to specify how the font is rendered.  |
+
+
+**Remarks:**<br>
+Before being able to draw text to screen you must first call `RenderTexture()`. `RenderTexture` will try to render each character with a `params.targetGlyphSize` heightsuare, but may perfer to use a slightly larger height if the font asset contains a prerendered bitmap of similiar size. Each glyph in the `[params.startChar, params.endChar]` range will be tightly packed and a font atlas texture and used for all preceeding `Draw()` calls until `RenderTexture` is called again.  
+
+**Returns:** N/A
+
+<br>
+
+```c++
+template<typename... ArgT>
+void PushString(Vec2<float> position, const char* fmt, ArgT... args)
+```
+Queues up a string to be draw in proceeding `Draw()` calls.
+
+| Parameter     | In/Out    | Description   |
+| :---          | :---:     | :---          |
+| `position`    | In        | The x,y screen position to start the string baseline. Screen coordinates are used with the upper left cornder of the screen being (0,0) and the lower right corner of the screen being (**sWidth**, **sHeight**), **sWidth** and **sHeight** is the current screen size set by `UpdateScreenSize()`. If no call to `UpdateScreenSize` has been made, the width and height of the `GlContext` used to construct the `GlText` object will be used to set **sWidth** and **sHeight** respectivly.  |
+| `fmt`         | In        | A `printf` style format string used format the string drawn. |
+| `... args`    | In        | The corresponding aruments used for `fmt`. |
+
+**Remarks:**<br>
+Any string pushed to `GlText` will be drawn in all subsequent `Draw()` calls until `Clear()` is invoked. If you only want to draw a string for a single frame you should immediatly call `Clear` after you call `Draw`. Ex:
+```c++
+glText.PushString(Vec2(100.f, 100.f))
+```
+
+**Returns:** N/A
+
+<br>
+
+<a name="ref_glObject"></a>
+### GlObject.h:
+A class that represents a renderable object and all associated information
+
+<br>
+
+<a name="ref_glTransform"></a>
+### GlTransform.h:
+XXX
+
+<br>
+
+<a name="ref_glCamera"></a>
+### GlCamera.h:
+A GlCamera encapsulates a transform along with a projection matrix. 
+#### Constructor:
+```c++
+GlCamera(const Mat4<float>& projectionMatrix = Mat4<float>::identity, const GlTransform& transform = GlTransform())
+```
+Initializes a camera with the given projection matrix and transform. 
+
+```c++
+inline GLuint EglTexture()        const
+```
+Returns the ID of the camera's EGL texture.
+
+```c++
+   
+   
+Returns the ID of the camera's EGL texture sampler.
+
+```c++
+inline GlTransform GetTransform()        const
+```
+
+Returns the camera's transform.
+
+```c++
+inline Mat4<float> GetProjectionMatrix() const 
+```
+
+Returns the camera's projection matrix.
+
+```c++
+inline Mat4<float> GetViewMatrix() 
+```
+Computes and returns the view matrix given by the inverse of the camera's transform.
+
+
+```c++
+inline void SetTransform(const GlTransform& t) 
+```
+Sets the camera's transform 
+
+```c++
+inline void SetProjectionMatrix(const Mat4<float>& pm) (const GlTransform& t) 
+```
+Sets the camera's transform 
+
+```c++
+inline uint32 MatrixId()
+```
+Returns a monotonically increasing number that refers to the current Matrix's unique ID. This is used to avoid repetitious copies of an identical matrix. 
+
+```c++
+inline Mat4<float> Matrix()
+```
+Uses the computed view matrix from the transform and the projection matrix to compute the view-projection matrix. Updates the matrix ID.
+
+
+<br>
+
+<a name="ref_glSkybox"></a>
+### GlSkybox.h:
+This is the class containing the functionality for our cubemap for real time reflections. 
+
+```c++
+inline void UpdateMipMaps()
+```
+Updates the [mipmaps](<https://en.wikipedia.org/wiki/Mipmap>) of our cubemap textures to avoid anti-aliasing. 
+
+```c++
+inline void UpdateUniformBlock()
+```
+Updates uniform block information for the gpu. 
+
+```c++
+GlSkybox(const SkyboxParams &params): GlRenderable(params.camera), generateMipmaps(params.generateMipmaps) {
+```
+Initialized our skybox cubemap.
+
+```c++
+void UpdateTexture(const GlContext* context)
+```
+Draws the camera texture to our cubemap depending on the rotation of the camera. For more information on the process, see https://github.com/UM-EECS-441/graphics/wiki/Mapping-the-cubemap-for-realtime-reflections
+
+```c++
+void Draw()
+```
+
+Draws the cubemap as a background of our AR program. 
+<br>
+
+
+<a name="ref_glUtil"></a>
+### glUtil.h:
+XXX
+
+<br>
+
+<a name="ref_jniTeapot"></a>
+### jniTeapot.h:
+XXX
+
+<br>
 
 <a name="ref_arWrapper"></a>
-### ARWrapper:
+### ARWrapper.h:
 This is a wrapper class for ARcore
 
 ```c++
@@ -148,7 +413,7 @@ void ConfigureSession()
 Initializes and configures the ArSession. There should only be one ArSession running at a time.
 
 ```c++
-inline Mat4<float> ProjectionMatrix(float nearPlane, float farPlane) const {
+inline Mat4<float> ProjectionMatrix(float nearPlane, float farPlane) const
 ```
 Takes in the the distance to the near Z-clipping plane and the distance to the far Z-clipping plane. Returns a 4x4 matrix representing the Projection Matrix. 
 - [What is a Projection Matrix?](<https://www.scratchapixel.com/lessons/3d-basic-rendering/perspective-and-orthographic-projection-matrix/projection-matrix-introduction>) 
@@ -165,7 +430,7 @@ void UpdateScreenSize(int width_, int height_, int rotation = 1)
 Takes in a width, height, and rotation, and updates the render screen size to that width and height with that rotation. 0 being an upright position, and 1 being rotated 90 degrees. 
 
 ```c++
-void InitializeARWrapper(void* jniEnv, jobject jActivity) {
+void InitializeARWrapper(void* jniEnv, jobject jActivity)
 ```
 Initializes the ARWrapper class, including the arFrame, cameraPose, and arCamera. 
 
@@ -174,39 +439,144 @@ inline GlTransform UpdateFrame()
 ```
 Updates camera position each frame. RawPose gets the position and rotation of the phone camera. 
 
-
-<a name="ref_glSkybox"></a>
-### GlSkybox:
-This is the class containing the functionality for our cubemap for real time reflections. 
-
-```c++
-inline void UpdateMipMaps()
-```
-Updates the [mipmaps](<https://en.wikipedia.org/wiki/Mipmap>) of our cubemap textures to avoid anti-aliasing. 
-
-```c++
-inline void UpdateUniformBlock() {
-```
-Updates uniform block information for the gpu. 
-
-```c++
-GlSkybox(const SkyboxParams &params): GlRenderable(params.camera), generateMipmaps(params.generateMipmaps) {
-```
-Initialized our skybox cubemap.
-
-```c++
-void UpdateTexture(const GlContext* context) {
-```
-Draws the camera texture to our cubemap depending on the rotation of the camera. For more information on the process, see https://github.com/UM-EECS-441/graphics/wiki/Mapping-the-cubemap-for-realtime-reflections
-
-```c++
-void Draw() {
-```
-
-Draws the cubemap as a background of our AR program. 
 <br>
 
----
+<a name="ref_log"></a>
+### log.h:
+The log class will help log messages such as errors, warnings, and info in order to help debugging. 
+```c++
+#define Log(fmt, ...)	LogEx(LogType(LOG_LEVEL_MSG), 	fmt, ##__VA_ARGS__)
+```
+Logs the given message as an info type log.
+
+```c++
+#define Warn(fmt, ...)	LogEx(LogType(LOG_LEVEL_WARN), 	fmt, ##__VA_ARGS__)
+```
+Logs the given message as a warning.
+
+```c++
+#define Error(fmt, ...) LogEx(LogType(LOG_LEVEL_ERROR), fmt, ##__VA_ARGS__)
+```
+Logs the given message as an error. 
+
+<br>
+
+<a name="ref_panic.h"></a>
+### panic.h:
+Calling panic will print a log message and cause the program to shutdown. Is usually called when there is an error in the program which makes it impossible to continue running the program.
+
+```c++
+void Panic_(const char* const kErrorFuncStr, const ArgsT&... args) {
+```
+Logs the given error string, then calls exit(1), exiting the program. 
+
+<br>
+
+
+<a name="ref_timer"></a>
+### Timer.h:
+This is a timer class, which allows for a way to use timers in your code. You can compare timers, as well as add or subtract them. Avaliable operations include =, <, >, +=, -=, +, and -.
+
+```c++
+inline Timer(bool startTimer = false)
+```
+
+Initializes your timer. If startTimer is True, it will then start your timer. 
+
+```c++
+inline void Start() {
+```
+
+Starts the timer.
+
+```c++
+inline float ElapsedSec()   const { 
+```
+
+Returns the time, in seconds, since you started your timer. ElapsedMs() returns the time in miliseconds, ElapsedUs() returns the time in microseconds, and ElapsedNs() returns the time in nano seconds. 
+
+```c++
+inline float LapSec()   const { 
+```
+Returns the time, in seconds, since you started your timer. Then it restarts the timer. LapMs() returns the time in miliseconds, LapUs() returns the time in microseconds, and LapNs() returns the time in nano seconds. 
+
+```c++
+inline void SleepLapSec(float sec) {
+```
+Sleeps the thread for sec seconds. SleepLapMs(float ms) sleeps for ms miliseconds, SleepLapUs(float us) sleeps for us microseconds, and SleepLapNs(uint64 ns) sleeps for ns nanoseconds. 
+<br>
+
+
+<a name="ref_memory"></a>
+### Memory.h:
+XXX
+
+<br>
+
+
+<a name="ref_glTransform"></a>
+### GlTransform.h:
+This class contains all of the transform information for an object, and function to transform that information. It holds the rotation, position, and scale.
+
+```c++
+inline Quaternion <float> GetRotation() const {
+```
+Returns the quaternion representing the rotation.
+
+```c++
+inline void SetRotation(const Quaternion<float>& r) {
+```
+Sets the rotation to the quaternion given.
+
+```c++
+inline Mat4<float> Matrix() const {
+```
+Returns the gl transform matrix. Multiplying the matrix by a position will transform that point to this position, rotation, and scale.
+
+```c++
+inline Mat4<float> InverseMatrix() const {
+```
+Returns the inverse gl transform matrix. Multiplying the inverse matrix by the transform matrix will get the identity matrix. 
+
+```c++
+inline Mat4<float> NormalMatrix() const {
+```
+Returns the gl transform matrix for normals. Used to multiply with normal vectors.
+
+```c++
+inline GlTransform& Scale(const Vec3<float>& s)
+```
+Modifies the scale by the given float vector. If the float vector has negative numbers, it decreases in that dimension. Currently, this function is unused. 
+
+```c++
+inline GlTransform& Rotate(const Vec3<float> theta)
+```
+Rotates the object by the given vector, representing the angle of rotation. 
+
+```c++
+inline GlTransform& Translate(const Vec3<float>& delta)
+```
+Modifies the position by the given float vector. Currently, this function is unused. 
+<br>
+
+<a name="ref_fileManager"></a>
+### FileManager.h:
+The filemanager class allows you to easily read and save files. 
+
+```c++
+static void Init(JNIEnv* env, jobject jAssetManager) {
+```
+Initializes the file manager using the given Asset Manager and a JNI enviroment. 
+
+```c++
+static AssetBuffer* OpenAsset(const char* assetPath, Memory::Arena* arena)
+```
+Loads the file given by assetPath into RAM using the given memory arena. It returns a buffer with the given file. 
+
+```c++
+static void SaveAsFile(AssetBuffer* buffer, const char* filePath) {
+```
+Saves the data given by the buffer into a local file on the device. The location of the file is specified by filePath. Currently, this function is unused, and is not tested. 
 
 <br>
 
