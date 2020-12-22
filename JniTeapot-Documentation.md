@@ -532,12 +532,29 @@ Returns a position in text as textBaseline. This text contained memory stats tha
 Vec2<float> DrawFPS(GlText* glText, float renderTime, float frameTime,
              Vec2<float> textBaseline, Vec2<float> lineAdvance) {
 ```
+Returns a position in text as textBaseline. This text contains the current frames per second given renderTime and frameTime. This text gets saved in the glText, which can be drawn to screen.
+
+```c++
+void DrawStrings(GlText* glText, float renderTime, float frameTime,
+                 Vec2<float> textBaseline, Vec2<float> lineAdvance) {
+```
+Calls DrawMemoryStats and DrawFPS using renderTime and frameTime to draw the memory and fps to the screen. 
 
 ```c++
 void* activityLoop(void* params_)
 ```
-This function is the main entrypoint to the codebase. It is run in its own thread that is started
-Returns a position in text as textBaseline. This text contains the frames per second given the renderTime and frameTime. This text is saved in glText, whcih can be drawn to scrren.
+This function is run in its own thread that is started when the JNI NativeStartApp ABI call is called. It initializes GlContext, ARWrapper, and sets up a basic scene with a GlObject and GlSkybox. It uses a `Timer` to run a time-constrained render loop. In this loop, it updates ARWrapper and updates the camera position based on the pose estimation from ARCore. It then updates the skybox using `GlSkybox::Draw`. Then, it rotates the main GlObject in the scene as a demo application. Lastly, it draws information to the screen using `DrawStrings`. 
+
+```c++
+void JFunc(App, NativeStartApp)(JNIEnv* jniEnv, jclass clazz, jobject surface, jobject jAssetManager, jobject jActivity)
+```
+This function is the main entrypoint to the C++ native part of this project. It is called by the Java `JniTeapotActivity` in the `surfaceCreated` callback. This function performs initialization of the `FileManager`, `ARWrapper`, and runs a thread with `activityLoop`, passing it a pointer to the Android `ANativeWindow` that is used for determining canvas parameters such as width and height. 
+
+```c++
+void JFunc(App, NativeSurfaceRedraw)(JNIEnv* env, jclass clazz,
+int rotation, int width, int height) {
+```
+This function was supposed to handle the rotation of the phone. However, it in unfinished, and not used. Rotation of the phone in real life messes up some of the renders to screen. 
 <a name="ref_arWrapper"></a>
 ### ARWrapper.h:
 This is a wrapper class for ARcore
