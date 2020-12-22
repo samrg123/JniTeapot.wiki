@@ -893,35 +893,35 @@ static native void NativeInit(Surface surface);
 And finally, we'll modify `JniActivity` in `'JniActivity.java'` to take controll of our app window's surface and invoke `NativeInit` with it:
 ```Java
 public class JniActivity extends Activity
-				 		 implements SurfaceHolder.Callback2 {
+                          implements SurfaceHolder.Callback2 {
 
-	public void onCreate(Bundle savedState) {
-		super.onCreate(savedState);
-		App.Log("Created Activity");
+    public void onCreate(Bundle savedState) {
+        super.onCreate(savedState);
+        App.Log("Created Activity");
 
-		//Tell android to use our surface callbacks for our app
-		getWindow().takeSurface(this);
-	}
+        //Tell android to use our surface callbacks for our app
+        getWindow().takeSurface(this);
+    }
 
-	@Override
-	public void surfaceRedrawNeeded(SurfaceHolder surfaceHolder) {
-		App.Log("Surface Redraw needed!");
-	}
-	@Override
-	public void surfaceCreated(SurfaceHolder surfaceHolder) {
-		App.Log("Surface Created!");
-		Surface surface = surfaceHolder.getSurface();
-		App.NativeInit(surface);
-	}
+    @Override
+    public void surfaceRedrawNeeded(SurfaceHolder surfaceHolder) {
+        App.Log("Surface Redraw needed!");
+    }
+    @Override
+    public void surfaceCreated(SurfaceHolder surfaceHolder) {
+        App.Log("Surface Created!");
+        Surface surface = surfaceHolder.getSurface();
+        App.NativeInit(surface);
+    }
 
-	@Override
-	public void surfaceChanged(SurfaceHolder surfaceHolder, int format, int width, int height) {
-		App.Log("Surface Changed!");
-	}
-	@Override
-	public void surfaceDestroyed(SurfaceHolder surfaceHolder) {
-		App.Log("Surface Destroyed!");
-	}
+    @Override
+    public void surfaceChanged(SurfaceHolder surfaceHolder, int format, int width, int height) {
+        App.Log("Surface Changed!");
+    }
+    @Override
+    public void surfaceDestroyed(SurfaceHolder surfaceHolder) {
+        App.Log("Surface Destroyed!");
+    }
 }
 ```
 
@@ -1144,4 +1144,4 @@ And voila you're done! If all went well you should be able to compile and run th
 
 Congradualtions! If you made it this far You've likely completed the tutorial! If not, we've provided a complete set of the project files and source code used to create the tutorial. Hopefully they'll be of some debugging use for you.
 
-[Download Project Files](resources/jniGraphics/code/jniDemo.zip)
+[Download Project Files](resources/jniGraphics/code/JniDemo.zip)
