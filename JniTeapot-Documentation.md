@@ -500,6 +500,7 @@ Checks whether or not an OpenGL condition is meet and fail a runtime assertion w
 
 <br>
 
+
 ```c++
 void GlAssertTrue(int val, const char* fmt, ArgsT... args)
 ```
@@ -507,10 +508,54 @@ Checks whether or not `val == GL_TRUE` and fail a runtime assertion with a provi
 
 | Parameter     | In/Out    | Description   |
 | :---          | :---:     | :---          |
-| `val`         | In        | The val ...  |
-| `fmt`         | In        | The error message printf style format string to print if the condition isn't meet.  |
+| `val`         | In        | The value to compare to `GL_TRUE`   |
+| `fmt`         | In        | The error message printf style format string to print if `val != GL_TRUE`.  |
 | `... args`    | In        | The corresponding arguments used for `fmt`. |
 
+
+<br>
+
+#### Public Metods:
+
+```C++
+template<typename T> constexpr GLenum GlAttributeSize()
+```
+Returns the number of OpenGL attributes taken up by a given by GL type.
+
+| Parameter     | In/Out    | Description   |
+| :---          | :---:     | :---          |
+| `T`         	| In        | The OpenGL attribute type to get the size of. |
+
+<br>
+
+**Remarks:**<br>
+This function is evaluated at compile time.
+An example use case of this function is: `GlAttributeSize<GL_FLOAT>()` which returns 1
+
+<br>
+
+**Returns:** The number of attributes taken up of an OpenGL type `T`
+
+<br>
+
+```C++
+template<typename T> constexpr GLenum GlAttributeType()
+```
+Maps a C type into an open GL type.
+
+| Parameter     | In/Out    | Description   |
+| :---          | :---:     | :---          |
+| `T`         	| In        | The C type to map to Open GL |
+
+<br>
+
+**Remarks:**<br>
+This function is evaluated at compile time.
+An example use case of this function is: `GlAttributeType<float>()` which returns `GL_FLOAT`
+
+<br>
+
+**Returns:** The OpenGL type corresponding with the C type `T`
 
 <br>
 
@@ -666,9 +711,393 @@ Sleeps the thread for sec seconds. SleepLapMs(float ms) sleeps for ms milisecond
 
 <a name="ref_memory"></a>
 ### Memory.h:
-XXX
+
+`Memory` is an arena bases memory management class used for dynamic memory allocation. 
 
 <br>
+
+#### Public Types:
+
+```C++
+class Memory::Arena
+```
+A class that represents a arrangement of allocated memory.
+
+<br>
+
+```C++
+struct Memory::Region
+```
+A class that represents the current position inside of an Arena.
+
+<br>
+
+#### Public Variables:
+
+```C++
+static Memory::Arena Memory::temporaryArena
+```
+A memory arena allocated at the start of the application that can be used for temporary memory. This arena should not be used for long term storage. 
+
+<br>
+
+```C++
+static uint32 Memory::memoryBytes
+```
+The number of bytes currently being used by the whole program. This includes reserve and pad bytes.  
+
+<br>
+
+```C++
+static uint32 Memory::memoryPadBytes
+```
+The number of bytes currently being used by the whole program to pad align memory. 
+
+<br>
+
+```C++
+static uint32 Memory::memoryUnusedBytes
+```
+The number of bytes in the whole program currently allocated but not being used. This includes the number of bytes reserved and the number of bytes needed for alignment.
+
+<br>
+
+```C++
+static uint32 Memory::memoryBlockReservedBytes
+```
+The number of bytes in the whole program currently being reserved for future allocations.
+
+<br>
+
+```C++
+static uint32 Memory::memoryBlockCount
+```
+The number of allocated blocks in the whole program. This includes blocks reserved for future allocations. 
+
+<br>
+
+```C++
+static uint32 Memory::memoryBlockReserveCount
+```
+The number of allocated blocks in the whole program currently currently being reserved for future use.
+
+<br>
+
+```C++
+static uint32 Memory::Arena::arenaBytes
+```
+The number of bytes being used by the whole arena. This includes reserve and pad bytes.
+
+<br>
+
+```C++
+static uint32 Memory::Arena::arenaPadBytes
+```
+The number of bytes being used by the whole arena to align memory.
+
+<br>
+
+```C++
+static uint32 Memory::Arena::arenaUnusedBytes
+```
+The number of bytes being used to align memory and reserved for future use in the whole arena.
+
+<br>
+
+```C++
+static uint32 Memory::Arena::arenaBlockCount
+```
+The number of allocated blocks used in the whole arena. This includes reserved blocks.
+
+<br>
+
+#### Constructors:
+
+```C++
+Memory::Arena(uint32 prealocatedBytes = 0)
+```
+Creates a new memory arena to use for dynamic allocations.
+
+| Parameter             | In/Out    | Description   |
+| :---                  | :---:     | :---          |
+| `prealocatedBytes`    | In        | The initial number of bytes allocated by the arena.  |
+
+<br>
+
+**Returns:** An instance of `Memory::Arena`
+
+<br>
+
+```C++
+Memory::Region()
+```
+Creates a new memory region pointing to start of all memory arenas.
+
+| Parameter   | In/Out    | Description   |
+| :---        | :---:     | :---          |
+| `N/A`       | -         | -             |
+
+<br>
+
+**Returns:** An instance of `Memory::Region` pointing to the start of all memory arenas
+
+<br>
+
+#### Public Methods:
+
+```C++
+void* Arena::PushBytes(size_t bytes, bool zeroMemory = false, uint8 alignment = 1)
+```
+Pushes a `bytes` size buffer onto the arena. If `zeroMemory` is true the buffer will be zero initialized. The start address of the buffer returned will be aligned with `alignment`.
+
+| Parameter        | In/Out    | Description   |
+| :---             | :---:     | :---          |
+| `bytes`          | In        | The number of bytes to push onto the arena. |
+| `zeroMemory`     | In        | If `true`, the new memory will be initialized to zero. If `false`, the initial values stored in the returned buffer are undefined. |
+| `alignment`      | In        | The multiple for which the first byte in the returned buffer is aligned to. |
+
+<br>
+
+**Returns:** A pointer to newly allocated buffer of size `bytes` aligned with `alignment`.
+
+<br>
+
+```C++
+template<class T> T* Arena::PushStruct(bool zeroMemory = false, uint8 alignment = 1)
+```
+Pushes a new structure onto the arena. If `zeroMemory` is true the structure will be zero initialized. The start address of the structure returned will be aligned with `alignment`.
+
+| Parameter        | In/Out    | Description   |
+| :---             | :---:     | :---          |
+| `zeroMemory`     | In        | If `true`, the structure will be initialized to zero. If `false`, the initial values stored in the returned structure are undefined. |
+| `alignment`      | In        | The multiple for which the first byte in the structure is aligned to. |
+
+<br>
+
+**Returns:** A pointer to the newly allocated structure of type `T` aligned with `alignment`.
+
+<br>
+
+```C++
+inline void Arena::Reserve(uint32 bytes)
+```
+Reserves a minimum of `bytes` bytes on the arena for future allocations.
+
+| Parameter        | In/Out    | Description   |
+| :---             | :---:     | :---          |
+| `bytes`          | In        | The number of bytes to reserve. |
+
+<br>
+
+**Returns:** N/A
+
+<br>
+
+```C++
+inline bool Arena::IsEmptyRegion(Region r) const
+```
+Returns `true` if no allocations have been made on the area since region `r` or `false` otherwise.
+
+| Parameter        | In/Out    | Description   |
+| :---             | :---:     | :---          |
+| `r`              | In        | The region to check. |
+
+<br>
+
+**Remarks:**<br>
+
+If region `r` doesn't not belong to the arena, `IsEmptyRegion` will return `false`.
+
+<br>
+
+**Returns:** `true` if `r` is an empty region, false otherwise
+
+<br> 
+
+```C++
+inline Region Arena::CreateRegion() const 
+```
+Creates a new region pointing to the current position in the arena
+
+| Parameter        | In/Out    | Description   |
+| :---             | :---:     | :---          |
+| `N/A`            | -         | - |
+
+<br>
+
+**Returns:** An instance of a new region pointing to the current position in the arena.
+
+<br> 
+
+```C++
+inline void Arena::FreeBaseRegion(const Region& region)  
+```
+Frees all bytes on the arena that were allocated after `region`
+
+| Parameter        | In/Out    | Description   |
+| :---             | :---:     | :---          |
+| `region`         | In        | The base region to free all bytes after. |
+
+<br>
+
+**Returns:** N/A
+
+<br> 
+
+```C++
+inline void Arena::Pack()  
+```
+Frees any reserved blocks from the arena if present.
+
+| Parameter        | In/Out    | Description   |
+| :---             | :---:     | :---          |
+| `N/A`            | -         | - |
+
+<br>
+
+**Returns:** N/A
+
+<br>
+
+```C++
+template <typename ArenaT> 
+inline void Arena::CopyToBuffer(uint32 numElements, void* buffer, 
+                                uint32 regionStride=sizeof(ArenaT), 
+                                uint32 bufferStride=sizeof(ArenaT)) const   
+```
+Copies the whole arena of type `ArenaT` to a buffer of type `ArenaT`.
+
+| Parameter        | In/Out    | Description   |
+| :---             | :---:     | :---          |
+| `numElements`    | In        | The number of elements in the arena |
+| `buffer`         | In        | The buffer to copy the arena to |
+| `regionStride`   | In        | The stride between elements in the arena. |
+| `bufferStride`   | In        | The stride between elements in the buffer. |
+
+<br>
+
+**Remarks:** <br>
+`buffer` must be large enough to fit the whole arena with stride `bufferStride`.
+
+<br>
+
+**Returns:** N/A
+
+<br>
+
+```C++
+template <typename TranslatorFuncT>
+inline void Arena::TranslateToBuffer(uint32 numElements, void* buffer, 
+                                     uint32 regionStride=sizeof(ArenaT), 
+                                     uint32 bufferStride=sizeof(ArenaT),
+                                     const TranslatorFuncT& translator)   
+```
+Translates the whole arena of type `ArenaT` to a buffer of type `ArenaT` using `translator` to translate each element in the arena.
+
+| Parameter        | In/Out    | Description   |
+| :---             | :---:     | :---          |
+| `numElements`    | In        | The number of elements in the arena |
+| `buffer`         | In        | The buffer to translate the arena to |
+| `regionStride`   | In        | The stride between elements in the arena. |
+| `bufferStride`   | In        | The stride between elements in the buffer. |
+| `translator`     | In        | A function that takes in the parameters `(void* regionElement, void* bufferElement)` and will get invoked for every region-buffer element pair. Note this function is responsible for copying/translating each `regionElement` to `bufferElement` |
+
+<br>
+
+**Remarks:** <br>
+`buffer` must be large enough to fit the whole translated arena with stride `bufferStride`.
+
+<br>
+
+**Returns:** N/A
+
+<br>
+
+```C++
+template<typename FuncT>
+static inline void ForEachRegion(const Region& startRegion, const Region& stopRegion, const FuncT& func)
+```
+Executes `func(void* chunk, uint32 chunkBytes)` for each chunk in the arena spanning the range [startRegion, stopRegion].
+
+| Parameter        | In/Out    | Description   |
+| :---             | :---:     | :---          |
+| `startRegion`    | In        | The start memory region to iterate over |
+| `stopRegion`     | In        | The stop memory region to iterate over  |
+| `func`           | In        | The function to invoke `(void* chunk, uint32 chunkBytes)` on for each memory chunk in `[startRegion, stopRegion]` |
+
+<br>
+
+**Remarks:** <br>
+`startRegion` and `stopRegion` must belong to the same arena. <br>
+`ForEachRegion` iterates over arenas in the reverse order.
+
+<br>
+
+**Returns:** N/A
+
+<br>
+
+```C++
+template <typename RegionT>
+static inline void CopyRegionsToBuffer(const Region& startRegion, const Region& stopRegion, 
+                                       uint32 numElements, void* buffer,
+                                       uint32 regionStride=sizeof(RegionT), 
+                                       uint32 bufferStride=sizeof(RegionT))
+```
+Copies each element in the range `[startRegion, stopRegion]` of an arena to `buffer`. 
+
+| Parameter        | In/Out    | Description   |
+| :---             | :---:     | :---          |
+| `startRegion`    | In        | The start memory region to iterate over |
+| `stopRegion`     | In        | The stop memory region to iterate over  |
+| `numElements`    | In        | The number of elements in `[startRegion, stopRegion]` |
+| `buffer`         | In        | The buffer to copy each element in `[startRegion, stopRegion]` to |
+| `regionStride`   | In        | The stride between elements in `[startRegion, stopRegion]`. |
+| `bufferStride`   | In        | The stride between elements in the buffer. |
+
+<br>
+
+**Remarks:** <br>
+`startRegion` and `stopRegion` must belong to the same arena. <br>
+`buffer` must be large enough to fit each element in `[startRegion, stopRegion]` with stride `bufferStride`.
+
+<br>
+
+**Returns:** N/A
+
+<br>
+
+```C++
+template<typename TranslatorFuncT>
+static inline void TranslateRegionsToBuffer(const Region& startRegion, const Region& stopRegion, 
+                                            uint32 numElements, void* buffer,
+                                            uint32 regionStride, uint32 bufferStride, 
+                                            const TranslatorFuncT& translator)
+```
+Translates each element in the range `[startRegion, stopRegion]` of an arena to `buffer` using `translator`. 
+
+| Parameter        | In/Out    | Description   |
+| :---             | :---:     | :---          |
+| `startRegion`    | In        | The start memory region to iterate over |
+| `stopRegion`     | In        | The stop memory region to iterate over  |
+| `numElements`    | In        | The number of elements in `[startRegion, stopRegion]` |
+| `buffer`         | In        | The buffer to copy each element in `[startRegion, stopRegion]` to |
+| `regionStride`   | In        | The stride between elements in `[startRegion, stopRegion]`. |
+| `bufferStride`   | In        | The stride between elements in the buffer. |
+| `translator`     | In        | A function that takes in the parameters `(void* regionElement, void* bufferElement)` and will get invoked for every region-buffer element pair. Note this function is responsible for copying/translating each `regionElement` to `bufferElement` |
+
+<br>
+
+**Remarks:** <br>
+`startRegion` and `stopRegion` must belong to the same arena. <br>
+`buffer` must be large enough to fit each translated element in `[startRegion, stopRegion]` with stride `bufferStride`.
+
+<br>
+
+**Returns:** N/A
+
+<br>
+
 
 
 <a name="ref_glTransform"></a>
