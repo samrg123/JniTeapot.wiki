@@ -307,8 +307,6 @@ Draws all queued strings on the screen.
 
 <br>
 
-<br>
-
 ```c++
 void Clear()
 ```
@@ -325,8 +323,19 @@ Clears all queued strings.
 
 <br>
 
+```c++
+void AllocateBuffer(uint32 numChars)
+```
+Preallocates a buffer large enough to fit `numChars`.
+
+| Parameter     | In/Out    | Description   |
+| :---          | :---:     | :---          |
+| `numChars`    | In        | The number of characters to allocate.  |
+
+<br>
+
 **Remarks:**<br>
-Before being able to draw text to screen you must first call `RenderTexture()`. `RenderTexture` will try to render each character with a `params.targetGlyphSize` heightsuare, but may perfer to use a slightly larger height if the font asset contains a prerendered bitmap of similiar size. Each glyph in the `[params.startChar, params.endChar]` range will be tightly packed and a font atlas texture and used for all preceeding `Draw()` calls until `RenderTexture` is called again.  
+GlText automatically allocates a buffer for each string, but this method can be used to preallocate a large buffer if you are pushing multiple strings. you can also call `AllocateBuffer(0)` to free the previously allocated buffer. A new buffer will be allocated on the next Draw call.
 
 <br>
 
@@ -336,13 +345,35 @@ Before being able to draw text to screen you must first call `RenderTexture()`. 
 
 <a name="ref_glObject"></a>
 ### GlObject.h:
-A class that represents a renderable object and all associated information
+A class that represents a renderable object and all associated information. It contains the source for both the vertex and fragment shaders, as well as the bookkeeping to manage uploading VBOs and uniform blocks to the GPU. 
 
-<br>
+#### Constructor:
+```c++
+GlObject(const char* objPath, GlCamera* camera, const GlSkybox* skybox, const GlTransform& transform = GlTransform())
+```
 
-<a name="ref_glTransform"></a>
-### GlTransform.h:
-XXX
+Initializes a GlObject with a given path to a mesh stored in OBJ format, a reference to the scene's camera, a reference to a GlSkybox used for computing reflections, and an optional transform that serves as the model matrix in the model-view-projection paradigm. The constructor reads in the OBJ, parses it, and uploads its vertices into a VBO. It also sets up the uniform block for the shader that contains the camera information.
+
+```c++
+GlTransform GetTransform() const
+void SetTransform(const GlTransform& t)
+```
+
+Helper getter/setter functions to access the object's transform, which refers to its transform from object space to world space.
+
+```c++ 
+void Draw(float mirrorConstant)
+```
+
+This is the main draw call that renders this object to the output buffer. If necessary, it updates the uniform block (object transform, camera transform, view matrix, view-projection matrix, etc.). It enables the associated shader program, binds the cubemap textures from the associated GlSkybox, and calls `glDrawElements`. 
+
+Future improvements to this function could include:
+- create generic VBO
+- create VBIs
+- create FBO pipeline
+- create composite pipeline
+- have text render unit quad vertices for each character (since GlText is a type of renderable object with a VBO)
+
 
 <br>
 
@@ -437,19 +468,76 @@ void Draw()
 Draws the cubemap as a background of our AR program. 
 <br>
 
-
 <a name="ref_glUtil"></a>
 ### glUtil.h:
-XXX
+
+This header includes various macros to simplify OpenGL logging and assertions.
+
+#### Macros:
+
+```c++
+void GlAssertNoError(const char* fmt, ArgsT... args)
+```
+Checks whether or not an OpenGL Error has occurred and fail a runtime assertion with a provided error message if one has.
+
+| Parameter     | In/Out    | Description   |
+| :---          | :---:     | :---          |
+| `fmt`         | In        | The error message printf style format string to print if an error occurs.  |
+| `... args`    | In        | The corresponding arguments used for `fmt`. |
+
+<br>
+
+```c++
+void GlAssert(bool condition, const char* fmt, ArgsT... args)
+```
+Checks whether or not an OpenGL condition is meet and fail a runtime assertion with a provided error message if it isn't.
+
+| Parameter     | In/Out    | Description   |
+| :---          | :---:     | :---          |
+| `condition`   | In        | The OpenGL condition to check  |
+| `fmt`         | In        | The error message printf style format string to print if the condition isn't meet.  |
+| `... args`    | In        | The corresponding arguments used for `fmt`. |
+
+<br>
+
+```c++
+void GlAssertTrue(int val, const char* fmt, ArgsT... args)
+```
+Checks whether or not `val == GL_TRUE` and fail a runtime assertion with a provided error message if it doen't.
+
+| Parameter     | In/Out    | Description   |
+| :---          | :---:     | :---          |
+| `val`         | In        | The val ...  |
+| `fmt`         | In        | The error message printf style format string to print if the condition isn't meet.  |
+| `... args`    | In        | The corresponding arguments used for `fmt`. |
+
 
 <br>
 
 <a name="ref_jniTeapot"></a>
-### jniTeapot.h:
-XXX
+### jniTeapot.cpp:
+jniTeapot is the main portion of our code, that has the main loop that renders our AR objects. 
 
-<br>
+```c++
+void InitGlesState() {
+```
+Initializes the state of the screen to a black debug color, as well as clearing the depth buffers. 
 
+```c++
+Vec2<float> DrawMemoryStats(GlText* glText, Vec2<float> textBaseline, Vec2<float> lineAdvance)
+```
+Returns a position in text as textBaseline. This text contained memory stats that can be helpful for debugging, including memory butes, blocks, and reserve blocks of memory. This text gets saved in the glText, which can be drawn to screen.
+
+```c++
+Vec2<float> DrawFPS(GlText* glText, float renderTime, float frameTime,
+             Vec2<float> textBaseline, Vec2<float> lineAdvance) {
+```
+
+```c++
+void* activityLoop(void* params_)
+```
+This function is the main entrypoint to the codebase. It is run in its own thread that is started
+Returns a position in text as textBaseline. This text contains the frames per second given the renderTime and frameTime. This text is saved in glText, whcih can be drawn to scrren.
 <a name="ref_arWrapper"></a>
 ### ARWrapper.h:
 This is a wrapper class for ARcore
