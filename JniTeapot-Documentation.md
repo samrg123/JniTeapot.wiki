@@ -803,7 +803,7 @@ This is a collection of Android resources used to figure out how the Android and
 <br>
 
 ---
-<a name="resources"></a>
+<a name="future"></a>
 ## Section 5: Future Goals:
 Within one semester, we were able to implement a base project that made real time AR reflections. We have many ideas one how to make our ideas better, and more realistic. 
 
