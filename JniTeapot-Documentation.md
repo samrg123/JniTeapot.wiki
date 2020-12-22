@@ -291,6 +291,49 @@ glText.Clear();
 
 <br>
 
+```c++
+void Draw()
+```
+Draws all queued strings on the screen.
+
+| Parameter     | In/Out    | Description   |
+| :---          | :---:     | :---          |
+| `N/A`         | -         | -  |
+
+
+<br>
+
+**Returns:** N/A
+
+<br>
+
+<br>
+
+```c++
+void Clear()
+```
+Clears all queued strings.
+
+| Parameter     | In/Out    | Description   |
+| :---          | :---:     | :---          |
+| `N/A`         | -         | -  |
+
+
+<br>
+
+**Returns:** N/A
+
+<br>
+
+**Remarks:**<br>
+Before being able to draw text to screen you must first call `RenderTexture()`. `RenderTexture` will try to render each character with a `params.targetGlyphSize` heightsuare, but may perfer to use a slightly larger height if the font asset contains a prerendered bitmap of similiar size. Each glyph in the `[params.startChar, params.endChar]` range will be tightly packed and a font atlas texture and used for all preceeding `Draw()` calls until `RenderTexture` is called again.  
+
+<br>
+
+**Returns:** N/A
+
+<br>
+
 <a name="ref_glObject"></a>
 ### GlObject.h:
 A class that represents a renderable object and all associated information
