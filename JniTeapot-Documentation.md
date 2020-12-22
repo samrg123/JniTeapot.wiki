@@ -23,8 +23,7 @@
 >       3.12 [Timer](#ref_timer)    
 >       3.13 [Memory](#ref_memory)  
 >       3.14 [FileManager](#ref_fileManager) 
- 
->
+> 
 > 4. [Useful Resources](#resources)  
 >       4.1 [Math](#res_math)      
 >       4.2 [Graphics](#res_graphics)      
@@ -235,8 +234,9 @@ Constructs a GlText object
 | :---          | :---:     | :---          |
 | `context`     | In        | The gl        |
 | `assestPath`  | In        | The asset path to the font file used to render text (Ex. "myfont.ttf")               |
-| `fontIndex`   | In        | The specific font to use from the in font asset. In  
-for many font formats you should leave this as 0 |
+| `fontIndex`   | In        | The specific font to use from the in font asset. In for many font formats you should leave this as 0 |
+
+<br>
 
 **Returns:** GlText instance 
 
@@ -252,9 +252,12 @@ void RenderTexture(const RenderParams& params)
 | :---          | :---:     | :---          |
 | `params`      | In        | Refrence to GlText::RenderParams struct used to specify how the font is rendered.  |
 
+<br>
 
 **Remarks:**<br>
 Before being able to draw text to screen you must first call `RenderTexture()`. `RenderTexture` will try to render each character with a `params.targetGlyphSize` heightsuare, but may perfer to use a slightly larger height if the font asset contains a prerendered bitmap of similiar size. Each glyph in the `[params.startChar, params.endChar]` range will be tightly packed and a font atlas texture and used for all preceeding `Draw()` calls until `RenderTexture` is called again.  
+
+<br>
 
 **Returns:** N/A
 
@@ -272,11 +275,17 @@ Queues up a string to be draw in proceeding `Draw()` calls.
 | `fmt`         | In        | A `printf` style format string used format the string drawn. |
 | `... args`    | In        | The corresponding aruments used for `fmt`. |
 
+<br>
+
 **Remarks:**<br>
 Any string pushed to `GlText` will be drawn in all subsequent `Draw()` calls until `Clear()` is invoked. If you only want to draw a string for a single frame you should immediatly call `Clear` after you call `Draw`. Ex:
 ```c++
-glText.PushString(Vec2(100.f, 100.f))
+glText.PushString(Vec2(100.f, 100.f), "Frame Number: %d", frameNumber);
+glText.Draw();
+glText.Clear();
 ```
+
+<br>
 
 **Returns:** N/A
 

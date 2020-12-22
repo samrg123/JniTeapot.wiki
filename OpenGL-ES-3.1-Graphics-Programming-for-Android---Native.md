@@ -20,7 +20,12 @@
 >       4.2 [Creating an EGL Context](#ceateEGLContext)  
 >       4.3 [Creating a render thread](#createRenderThread)  
 >
-> 5. [Project Files - IN PROGRESS!!!](#files)  
+> 5. [Rendering a Triangle](#renderingTriangle)  
+>       5.1 [Writing the Vertex Shader](#vertexShader)  
+>       5.2 [Writing the Fragment Shader](#fragmentShader)  
+>       5.3 [Creating a Gl Program](#glProgram)  
+>
+> 6. [Project Files](#files)
 ---
 
 <br>
@@ -434,7 +439,7 @@ If you Click ont the `'Logcat'` tab in android studio you should be able to see 
 <br>
 
 You can also use the `'=>'` sentinel to filter the logs and see only the ones we produced:
- ![](resources/jniGraphics/images/logcatFilter.jpg)
+![](resources/jniGraphics/images/logcatFilter.jpg)
 
 
 <br>
@@ -466,7 +471,8 @@ constexpr const char* LogLevelStr(unsigned int logType) {
            (logType>>24) == LOG_LEVEL_ERROR ? "ERROR" : "UNKNOWN";
 }
 
-#define STRINGIFY(x) #x
+#define STRINGIFY_(x) #x
+#define STRINGIFY(x) STRINGIFY_(x)
 #define CALL_SITE_FMT __FILE__ ":" STRINGIFY(__LINE__) " [%s]"
 
 //Note: clang uses non-preprocessor string for __FUNCTION__ so we cant concat it with other string literals
@@ -812,4 +818,330 @@ bool SwapBuffers() {
 <a name="createRenderThread"></a>
 ### 4.3 Creating a Render Thread
 
+We cannot write the main render loop of our program inside of the `'jniDemo.cpp'` `NativeInit` function because doing so would block `NativeInit` from returning which in turn would block the Android Java thread. Instead we'll spin off a separate thread that will continually render frames until our app is closed by the user. 
 
+<br>
+
+For now we'll include the following headers in `'jniDemo.cpp'`:
+```C++
+#include "GlContext.h"
+#include <pthread.h>
+#include <android/native_window_jni.h>
+```
+
+<br>
+
+And create a simple pthread callback that continually clear the OpenGl back buffer with yellow and draw it to the screen:  
+```C++
+void InitGlState() {
+    //set the screen's color clear value to yellow
+    glClearColor(1.f, 1.f, 0.f, 1.f);
+    Log("Initialized GLES state");
+}
+
+struct RenderThreadParams {
+    ANativeWindow* androidNativeWindow;
+};
+
+void* RenderThread(void* renderThreadParams_) {
+    RenderThreadParams* renderThreadParams = (RenderThreadParams*)renderThreadParams_;
+    
+    GlContext glContext;
+    glContext.Init(renderThreadParams->androidNativeWindow);
+    
+    InitGlState();
+    
+    while(true) {
+    
+        //clear the screen's color and depth buffer
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        
+        //Draw the current frame to the screen
+        if(!glContext.SwapBuffers()) {
+            
+            //reinitialize if SwapBuffers failed
+            InitGlState();
+        };
+    }
+
+    glContext.Shutdown();
+    return nullptr;
+}
+```
+> **Note:** `GlContext` must be initialized inside the render thread callback as it binds the `EGLContext` to the calling thread. 
+
+<br>
+
+You may have noticed that `RenderThead` requires an `ANativeWindow` pointer to be provided to initialize `GlContext`. As the name implies, `ANativeWindow` is a pointer to our app window in C++. We currently don't have access to it, but we can get a pointer by querying `ANativeWindow_fromSurface`. This android library function takes in an `jobject` referring to an Android Java Surface and returns a pointer to its underlying `ANativeWindow`.
+
+<br>
+
+We'll first modify `NativeInit` to take in a `jobject` Android `Surface` reference by modifying the C++ defininition in `'jniDemo.cpp'` to look like:
+```C++
+void JFunc(NativeInit)(JNIEnv* env, jclass class_, jobject surface)
+```
+
+<br>
+
+Then we modify the declariation in `'App.java'` to look like:
+```Java
+static native void NativeInit(Surface surface);
+```
+
+<br>
+
+And finally, we'll modify `JniActivity` in `'JniActivity.java'` to take controll of our app window's surface and invoke `NativeInit` with it:
+```Java
+public class JniActivity extends Activity
+				 		 implements SurfaceHolder.Callback2 {
+
+	public void onCreate(Bundle savedState) {
+		super.onCreate(savedState);
+		App.Log("Created Activity");
+
+		//Tell android to use our surface callbacks for our app
+		getWindow().takeSurface(this);
+	}
+
+	@Override
+	public void surfaceRedrawNeeded(SurfaceHolder surfaceHolder) {
+		App.Log("Surface Redraw needed!");
+	}
+	@Override
+	public void surfaceCreated(SurfaceHolder surfaceHolder) {
+		App.Log("Surface Created!");
+		Surface surface = surfaceHolder.getSurface();
+		App.NativeInit(surface);
+	}
+
+	@Override
+	public void surfaceChanged(SurfaceHolder surfaceHolder, int format, int width, int height) {
+		App.Log("Surface Changed!");
+	}
+	@Override
+	public void surfaceDestroyed(SurfaceHolder surfaceHolder) {
+		App.Log("Surface Destroyed!");
+	}
+}
+```
+
+<br>
+
+Now we have everything we need to spin off a separate render thread. To spin off a render thread we modify `NativeInit` to do the following:
+```C++
+    
+//Get ANativeWindow pointer associated with our surface
+ANativeWindow* androidNativeWindow = ANativeWindow_fromSurface(env, surface);
+
+//Use default thread attributes for our render thread
+pthread_t thread;
+pthread_attr_t threadAttribs;
+RUNTIME_ASSERT(!pthread_attr_init(&threadAttribs), "Failed to Init threadAttribs");
+
+//Spin off render thread
+static RenderThreadParams renderThreadParams;
+renderThreadParams = { .androidNativeWindow = androidNativeWindow };
+pthread_create(&thread, &threadAttribs, RenderThread, &renderThreadParams);
+```
+
+<br>
+
+At this point you should be able to compile and run the program. If you do you should be greeted with a bright yellow screen:
+
+![](resources/jniGraphics/images/appYellow.jpg)
+
+
+<br>
+
+---
+
+<br>
+
+<a name="renderingTriangle"></a>
+## Section 5: Rendering a Triangle
+
+Congradulations! You've just finished arguably the hardest part of this tutorial. Now that we're done setting up the foundation for rending OpenGL we can focus on a more fun task such as drawing a triangle to the screen.
+
+<br>
+
+<a name="vertexShader"></a>
+### 5.1 Writing the Vertex Shader
+
+A vertex shader is a small program openGL executes on the GPU for every vertex drawn on the screen and is used to determin the 3D position of where vertices should be placed. The program is written in the [GL Shading Language](https://en.wikipedia.org/wiki/OpenGL_Shading_Language#:~:text=OpenGL%20Shading%20Language%20(GLSL)%20is,on%20the%20C%20programming%20language.) (GLSL) and loosly resemblese C. Because this tutorial is focused on setting up a native Android app for GL rendering rather than using OpenGL, we won't go into the details of how to write advanced shaders and istead create a simple shader that will serve as a starting reference.
+
+<br>
+
+We'll add the following string inside `RenderThread` serve as the source code to our vertex shader:
+```GLSL
+const char* kVertexShader = "#version 310 es\n"
+                            "void main() {"
+                            "   const vec2[3] position = vec2[]("
+                            "       vec2(-.5, -.5),"
+                            "       vec2(+.5, -.5),"
+                            "       vec2(+.0, +.5)"
+                            "   );"
+                            "   gl_Position = vec4(position[gl_VertexID], 1., 1.);"
+                            "}";
+```
+
+<br>
+
+In this shader `main` will be executed for each of the triangles verticies and `gl_VertexID` is a global variable provided by OpenGL representing the current vertex being rendered. `gl_Position` is another OpenGL provided variable that we explicity set to tell OpenGL were to render the current vertex in 3D clip space. Clip Space x,y, and z cordinates spans the range [-1, 1] with any vertices outside of that range being off-screen.
+
+> **Note:** You may be wondering why `gl_Position` is a 4D number when the clip space coordinates are only 3D. The reason has to do with a limitation in matrix multiplication not supporting the division operator needed for persepective. You can read up more about it [Here](https://learnopengl.com/Getting-started/Coordinate-Systems), but for now suffice it to say that the 4th dimensional component of gl_Position should be 1.  
+
+<br>
+
+<a name="fragmentShader"></a>
+### 5.2 Writing the Fragment Shader
+
+With the vertex shader out of the way its now time to write the fragment shader. Similar to the vertex shader, a fragment shader is a small program executed on the GPU which tells OpenGL how to render an object on screen. Instead of running per vertex though, the fragment shader runs per pixel<sup>*</sup> and tells OpenGL what color they should be.  
+
+> ***Note:** The fragment shader is actually run per [fragment](https://www.khronos.org/opengl/wiki/Fragment) which have a one-to-one mapping to pixels except in the case of anti-aliasing.
+
+We'll add the following string inside `RenderThread` serve as the source code to our fragment shader:
+```GLSL
+const char* kFragmentShader = "#version 310 es\n"
+                                "out vec4 fragColor;"
+                                ""
+                                "void main() {"
+                                " fragColor = vec4(0, 1, 0, 1);" //in RGBA
+                                "}";
+```
+
+<br>
+
+In this shader `main` will be executed for each pixel of the triangle and set `fragColor` (the color of the pixel) to be green.
+
+<br>
+
+<a name="glProgram"></a>
+### 5.3 Creating a GL Program
+
+Now that we have the source code for our vertex and fragment shader written, it time to compile it down into an executable program that we can use to render a triangle on screen.
+
+To get started we'll add the following methods to `GlContext` to simplify the compilaiton process:
+```C++
+static inline
+GLuint CreateShader(GLuint type, const char* source) {
+
+    GLuint shader = glCreateShader(type);
+    GlAssert(shader,
+                "Failed to create gl shader { "
+                GL_ASSERT_INDENT "\ttype: %d"
+                GL_ASSERT_INDENT "\tsource: ["
+                "\n%s\n"
+                GL_ASSERT_INDENT
+                GL_ASSERT_INDENT "\t]"
+                GL_ASSERT_INDENT "}",
+
+                type, source
+    );
+
+    glShaderSource(shader, 1, &source, NULL);
+    glCompileShader(shader);
+
+    GLint status;
+    static char glCompileErrorStr[1024];
+    GlAssertTrue((glGetShaderiv(shader, GL_COMPILE_STATUS, &status), status),
+                    "Failed to compile gl shader {"
+                    GL_ASSERT_INDENT "\ttype: %s [%d]"
+                    GL_ASSERT_INDENT "\tsource: ["
+                                    "\n%.512s..." //Note: android logging caps out at 4k so 512 limit prevents chopping off info string
+                    GL_ASSERT_INDENT "\t]"
+                    GL_ASSERT_INDENT "\tInfo: %s"
+                    GL_ASSERT_INDENT "}",
+
+                    (type == GL_VERTEX_SHADER ? "VertexShader" : type == GL_FRAGMENT_SHADER ? "FragmentShader" : "Unknown"), type,
+                    source,
+                    (glGetShaderInfoLog(shader, sizeof(glCompileErrorStr), NULL, glCompileErrorStr), glCompileErrorStr)
+    );
+
+    return shader;
+}
+
+static
+GLuint CreateGlProgram(const char* vertexSource, const char* fragmentSource) {
+
+    GLuint glProgram = glCreateProgram();
+    GlAssert(glProgram, "Failed to Create gl program");
+
+    GLuint glVertexShader = CreateShader(GL_VERTEX_SHADER, vertexSource),
+            glFragmentShader = CreateShader(GL_FRAGMENT_SHADER, fragmentSource);
+
+    glAttachShader(glProgram, glVertexShader);
+    glAttachShader(glProgram, glFragmentShader);
+
+    glLinkProgram(glProgram);
+
+    int status;
+    static char linkInfoStr[1024];
+    GlAssertTrue((glGetProgramiv(glProgram, GL_LINK_STATUS, &status), status),
+                    "Failed to Link glProgram {"
+                    GL_ASSERT_INDENT "\tglProgram: %d"
+                    GL_ASSERT_INDENT "\tGL_LINK_STATUS: %d"
+                    GL_ASSERT_INDENT "\tVertex Source ["
+                                    "\n%.256s...\n"
+                    GL_ASSERT_INDENT "\t]"
+                    GL_ASSERT_INDENT "\tFragment Source ["
+                                    "\n%.256s...\n"
+                    GL_ASSERT_INDENT "\t]"
+                    GL_ASSERT_INDENT "\tLinkInfo: %s"
+                    GL_ASSERT_INDENT "}",
+
+                    glProgram,
+                    status,
+                    vertexSource,
+                    fragmentSource,
+                    (glGetProgramInfoLog(glProgram, sizeof(linkInfoStr), NULL, linkInfoStr), linkInfoStr)
+    );
+
+    // clean up shader objects - already compiled into executable, no longer need the intermediate code sticking around
+    // Note: shaders must be detached first or else delete won't free them from memory
+    glDetachShader(glProgram, glVertexShader);
+    glDetachShader(glProgram, glFragmentShader);
+
+    glDeleteShader(glVertexShader);
+    glDeleteShader(glFragmentShader);
+
+    return glProgram;
+}
+```
+
+<br>
+
+Now we can call `GlContext::CreateGlProgram` inside of `RenderThread` to compile our vertex shader and fragment down into an executable:
+```C++
+GLuint triangleProgram = GlContext::CreateGlProgram(kVertexShader, kFragmentShader);
+```
+
+> **Note:** Be sure to invoke `CreateGlProgram` after you have initialied glContext with `glContext.Init`. 
+
+
+<br>
+
+We can now use this program inside of our render loop to draw triangle for each frame. To do this add the following code between the `glClear` and `glContext.SwapBuffers` call:
+```C++
+//draw the triangle
+glUseProgram(triangleProgram);
+glDrawArrays(GL_TRIANGLES, 0, 3);
+```
+
+<br>
+
+And voila you're done! If all went well you should be able to compile and run the program to see a green triangle drawn on the screen:
+
+![](resources/jniGraphics/images/appTriangle.jpg)
+
+<br>
+
+---
+
+<br>
+
+<a name="files"></a>
+## Section 6: Project Files
+
+Congradualtions! If you made it this far You've likely completed the tutorial! If not, we've provided a complete set of the project files and source code used to create the tutorial. Hopefully they'll be of some debugging use for you.
+
+[Download Project Files](resources/jniGraphics/code/jniDemo.zip)
