@@ -618,7 +618,7 @@ Logs the given message as an error.
 
 <br>
 
-<a name="ref_panic.h"></a>
+<a name="ref_panic"></a>
 ### panic.h:
 Calling panic will print a log message and cause the program to shutdown. Is usually called when there is an error in the program which makes it impossible to continue running the program.
 
