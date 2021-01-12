@@ -73,12 +73,12 @@ To download the NDK navigate to `File->Settings->Appearance & Behavior->System s
 
 <br>
 
-Click on `'Show Package Details'` in the lower right and check the latest boxes for `'NDK (Side by Side)'` and `'Cmake'`. Make note of the ndk version (you can copy the Version field) as we'll need it later. In my case the version is `'21.3.6528147'`:
+Click on `'Show Package Details'` in the lower right and check the latest boxes for `'NDK (Side by Side)'` and `'Cmake'`. Make note of the NDK version (you can copy the Version field) as we'll need it later. In my case the version is `'21.3.6528147'`:
 ![](resources/jniGraphics/images/ndkPackages.jpg)
 
-Click `Apply` and follow the installation instructions (This may take a while depending on your internet connection)
+Click `Apply` and follow the installation instructions (This may take a while depending on your Internet connection)
 
-> **Note:** if you have an intel processor you may also want to check `'Intel x86 Emulator Accelerator (HAXM installer)'` which will speed up the android emulator emulator.
+> **Note:** if you have an Intel processor you may also want to check `'Intel x86 Emulator Accelerator (HAXM installer)'` which will speed up the android emulator emulator.
 
 <br>
 
@@ -205,7 +205,7 @@ dependencies {
 
 <br>
 
-Once modified you must resync Gradle with the current project. There should be a drop down notification prompting you to click `'sync now'`. Alternatively you can click on the picture of the elephant in the upper right toolbar: 
+Once modified you must re-sync Gradle with the current project. There should be a drop down notification prompting you to click `'sync now'`. Alternatively you can click on the picture of the elephant in the upper right toolbar: 
 ![](resources/jniGraphics/images/gradleSync.jpg)
 
 
@@ -264,7 +264,7 @@ We'll modify the existing `'app/src/main/AndroidManifest.xml'` file to require s
 </manifest>
 ```
 
-> **Note:** the `'android:name'` fields for the `application` and `activity` tab should be red. Android Studio is just warning us that those java files don't exist yet. We'll create them next.
+> **Note:** the `'android:name'` fields for the `application` and `activity` tab should be red. Android Studio is just warning us that those Java files don't exist yet. We'll create them next.
 
 <br>
 
@@ -420,7 +420,7 @@ If you do you should be greeted with a blank white screen:
 
 > **Note:** you can drastically speed up the amount of time it takes to launch the app by turning off the native debug. Doing so will prevent your app from halting at breakpoints and inspecting variables, but is still often worth the time savings.
 >   
-> To turn off the native debugger click on the app dropdown:
+> To turn off the native debugger click on the app drop-down:
 > ![](resources/jniGraphics/images/editConfig.jpg)
 > <br>
 > <br>
@@ -428,11 +428,11 @@ If you do you should be greeted with a blank white screen:
 > ![](resources/jniGraphics/images/changeDebugType.jpg)
 > <br>
 > <br>
-> You can re-enable native debugging by selecting `'Native Only'` or `'Both'` from the dropdown.
+> You can re-enable native debugging by selecting `'Native Only'` or `'Both'` from the drop-down.
 
 <br>
 
-If you Click ont the `'Logcat'` tab in android studio you should be able to see the messages we printed:
+If you Click on the `'Logcat'` tab in android studio you should be able to see the messages we printed:
 
 ![](resources/jniGraphics/images/logcat.jpg)
 
@@ -487,11 +487,11 @@ constexpr const char* LogLevelStr(unsigned int logType) {
 
 ```
 
-> **Note:** The `#pragma once` line at the top of the file acts as an 'include guard' and prevents the header file from being included more than once throughout the project. For the sake of brevity we will be defining functions in header files for this project and if `#pragma once` is omited from them you will likely run into multiple definition compile errors.   
+> **Note:** The `#pragma once` line at the top of the file acts as an 'include guard' and prevents the header file from being included more than once throughout the project. For the sake of brevity we will be defining functions in header files for this project and if `#pragma once` is omitted from them you will likely run into multiple definition compile errors.   
 
 <br>
 
-With this code we can now output messages to logcat using the `Log`, `Warn`, and `Error` macros. These macros expect a `printf` style format string and a variable number of arguments. For example calling `Log("x:%d", 5)` will output the message `'x:5'`. We will use these logging methods extensively in the next section to make sure there are no errors while setting up an OpenGl context.
+With this code we can now output messages to Logcat using the `Log`, `Warn`, and `Error` macros. These macros expect a `printf` style format string and a variable number of arguments. For example calling `Log("x:%d", 5)` will output the message `'x:5'`. We will use these logging methods extensively in the next section to make sure there are no errors while setting up an OpenGl context.
 
 
 <br>
@@ -513,7 +513,7 @@ Congratulations! You've successfully implemented a native Android app. Now that 
 ### 4.1 Setting up Assertions
 There are many errors that may occur while creating an EGL context. To make sure that everything is initialized correctly we will add some more macros to the `log.h` file that can be used to check whether or not an error occurred. 
 
-First we will add a macro that will be able to halt the debugger and print out an error message to logcat if a given condition evaluates false:
+First we will add a macro that will be able to halt the debugger and print out an error message to Logcat if a given condition evaluates false:
 
 ```c++
 #define RUNTIME_ASSERT(condition, msg, ...) {                                  										            \
@@ -876,21 +876,21 @@ You may have noticed that `RenderThead` requires an `ANativeWindow` pointer to b
 
 <br>
 
-We'll first modify `NativeInit` to take in a `jobject` Android `Surface` reference by modifying the C++ defininition in `'jniDemo.cpp'` to look like:
+We'll first modify `NativeInit` to take in a `jobject` Android `Surface` reference by modifying the C++ definition in `'jniDemo.cpp'` to look like:
 ```C++
 void JFunc(NativeInit)(JNIEnv* env, jclass class_, jobject surface)
 ```
 
 <br>
 
-Then we modify the declariation in `'App.java'` to look like:
+Then we modify the declaration in `'App.java'` to look like:
 ```Java
 static native void NativeInit(Surface surface);
 ```
 
 <br>
 
-And finally, we'll modify `JniActivity` in `'JniActivity.java'` to take controll of our app window's surface and invoke `NativeInit` with it:
+And finally, we'll modify `JniActivity` in `'JniActivity.java'` to take control of our app window's surface and invoke `NativeInit` with it:
 ```Java
 public class JniActivity extends Activity
                           implements SurfaceHolder.Callback2 {
@@ -960,14 +960,14 @@ At this point you should be able to compile and run the program. If you do you s
 <a name="renderingTriangle"></a>
 ## Section 5: Rendering a Triangle
 
-Congradulations! You've just finished arguably the hardest part of this tutorial. Now that we're done setting up the foundation for rending OpenGL we can focus on a more fun task such as drawing a triangle to the screen.
+Congratulations! You've just finished arguably the hardest part of this tutorial. Now that we're done setting up the foundation for rending OpenGL we can focus on a more fun task such as drawing a triangle to the screen.
 
 <br>
 
 <a name="vertexShader"></a>
 ### 5.1 Writing the Vertex Shader
 
-A vertex shader is a small program openGL executes on the GPU for every vertex drawn on the screen and is used to determin the 3D position of where vertices should be placed. The program is written in the [GL Shading Language](https://en.wikipedia.org/wiki/OpenGL_Shading_Language#:~:text=OpenGL%20Shading%20Language%20(GLSL)%20is,on%20the%20C%20programming%20language.) (GLSL) and loosly resemblese C. Because this tutorial is focused on setting up a native Android app for GL rendering rather than using OpenGL, we won't go into the details of how to write advanced shaders and istead create a simple shader that will serve as a starting reference.
+A vertex shader is a small program openGL executes on the GPU for every vertex drawn on the screen and is used to determine the 3D position of where vertices should be placed. The program is written in the [GL Shading Language](https://en.wikipedia.org/wiki/OpenGL_Shading_Language#:~:text=OpenGL%20Shading%20Language%20(GLSL)%20is,on%20the%20C%20programming%20language.) (GLSL) and loosely resembles C. Because this tutorial is focused on setting up a native Android app for GL rendering rather than using OpenGL, we won't go into the details of how to write advanced shaders and instead create a simple shader that will serve as a starting reference.
 
 <br>
 
@@ -986,9 +986,9 @@ const char* kVertexShader = "#version 310 es\n"
 
 <br>
 
-In this shader `main` will be executed for each of the triangles verticies and `gl_VertexID` is a global variable provided by OpenGL representing the current vertex being rendered. `gl_Position` is another OpenGL provided variable that we explicity set to tell OpenGL were to render the current vertex in 3D clip space. Clip Space x,y, and z cordinates spans the range [-1, 1] with any vertices outside of that range being off-screen.
+In this shader `main` will be executed for each of the triangles vertices and `gl_VertexID` is a global variable provided by OpenGL representing the current vertex being rendered. `gl_Position` is another OpenGL provided variable that we explicitly set to tell OpenGL were to render the current vertex in 3D clip space. Clip Space x,y, and z coordinates spans the range [-1, 1] with any vertices outside of that range being off-screen.
 
-> **Note:** You may be wondering why `gl_Position` is a 4D number when the clip space coordinates are only 3D. The reason has to do with a limitation in matrix multiplication not supporting the division operator needed for persepective. You can read up more about it [Here](https://learnopengl.com/Getting-started/Coordinate-Systems), but for now suffice it to say that the 4th dimensional component of gl_Position should be 1.  
+> **Note:** You may be wondering why `gl_Position` is a 4D number when the clip space coordinates are only 3D. The reason has to do with a limitation in matrix multiplication not supporting the division operator needed for perspective. You can read up more about it [Here](https://learnopengl.com/Getting-started/Coordinate-Systems), but for now suffice it to say that the 4th dimensional component of gl_Position should be 1.  
 
 <br>
 
@@ -1020,7 +1020,7 @@ In this shader `main` will be executed for each pixel of the triangle and set `f
 
 Now that we have the source code for our vertex and fragment shader written, it time to compile it down into an executable program that we can use to render a triangle on screen.
 
-To get started we'll add the following methods to `GlContext` to simplify the compilaiton process:
+To get started we'll add the following methods to `GlContext` to simplify the compilation process:
 ```C++
 static inline
 GLuint CreateShader(GLuint type, const char* source) {
@@ -1115,7 +1115,7 @@ Now we can call `GlContext::CreateGlProgram` inside of `RenderThread` to compile
 GLuint triangleProgram = GlContext::CreateGlProgram(kVertexShader, kFragmentShader);
 ```
 
-> **Note:** Be sure to invoke `CreateGlProgram` after you have initialied glContext with `glContext.Init`. 
+> **Note:** Be sure to invoke `CreateGlProgram` after you have initialized glContext with `glContext.Init`. 
 
 
 <br>
@@ -1129,7 +1129,7 @@ glDrawArrays(GL_TRIANGLES, 0, 3);
 
 <br>
 
-And voila you're done! If all went well you should be able to compile and run the program to see a green triangle drawn on the screen:
+And Voila you're done! If all went well you should be able to compile and run the program to see a green triangle drawn on the screen:
 
 ![](resources/jniGraphics/images/appTriangle.jpg)
 
@@ -1142,6 +1142,6 @@ And voila you're done! If all went well you should be able to compile and run th
 <a name="files"></a>
 ## Section 6: Project Files
 
-Congradualtions! If you made it this far You've likely completed the tutorial! If not, we've provided a complete set of the project files and source code used to create the tutorial. Hopefully they'll be of some debugging use for you.
+Congratulations! If you made it this far You've likely completed the tutorial! If not, we've provided a complete set of the project files and source code used to create the tutorial. Hopefully they'll be of some debugging use for you.
 
 [Download Project Files](resources/jniGraphics/code/JniDemo.zip)
