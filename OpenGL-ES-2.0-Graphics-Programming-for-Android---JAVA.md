@@ -258,11 +258,11 @@ Drawing to the screen requires three main components. An array of vertices to dr
 ### 3.1 Setting up A Vertex Buffer:
 Because gles is accelerated by the GPU any information needed to draw an object to the screen must exist in the GPU's memory. Gles achieves this by working with *buffers*. These buffers represent blocks of memory that exist on the GPU and are referenced via an int handle. It's important to note that memory on the GPU does not exist in RAM and cannot be referenced like a traditional array. Instead data has to be uploaded or download to and from the device in chunks which is considerably slower. 
 
-> **NOTE:** Gles has a lot of optimizations under the hood. One of these optimizations is caching and queing GPU buffers in RAM and only uploading them to the GPU when they are need. Because of this the integer handles gles works with technically represent buffers in RAM which are associated with memory on the GPU. If the buffer in RAM is modified and a draw call is issued that depends on it, gles will reupload the buffer the GPU memory.  
+> **NOTE:** Gles has a lot of optimizations under the hood. One of these optimizations is caching and queuing GPU buffers in RAM and only uploading them to the GPU when they are need. Because of this the integer handles gles works with technically represent buffers in RAM which are associated with memory on the GPU. If the buffer in RAM is modified and a draw call is issued that depends on it, gles will re-upload the buffer the GPU memory.  
 
 <br>
 
-To get started we add the following class to `MyRenderer` that reperents a set of vertices backing a GPU buffer:  
+To get started we add the following class to `MyRenderer` that represents a set of vertices backing a GPU buffer:  
 ```Java
 static private class VertexBuffer {
     public int glBufferHandle;       // handle to the GPU buffer
@@ -661,7 +661,7 @@ private int CreateGlProgram(String vertexShaderSource, String fragmentShaderSour
  
 <br>
 
-Finally we add the following method to `MyRenderer` to initilize our shader variables:
+Finally we add the following method to `MyRenderer` to initialize our shader variables:
 ```Java
 private void InitGlProgram() {
 
@@ -1056,7 +1056,7 @@ public class MyRenderer implements GLSurfaceView.Renderer {
         // Get shader compile status
         GLES20.glGetShaderiv(shader,                    // variable shader handle
                              GLES20.GL_COMPILE_STATUS,  // variable to get
-                             glStatus,                  // array to dump varable to
+                             glStatus,                  // array to dump variable to
                              0                          // offset into array
                             );
 
