@@ -26,22 +26,22 @@
 <br>
 
 <a name="overview"></a>
-## Overview of how OpenGL ES 2.0 works on Android:
+## Section 1: Overview of how OpenGL ES 2.0 works on Android
 Android uses the following three classes to wrap the openGL ES (gles) native backend into JAVA
 
 <br>
 
-#### Activity:
+### [Activity](https://developer.android.com/reference/android/app/Activity)
 This the class any application inherits from. It isn't part of gles, but is still essential for creating a gles app. It's used to instantiate your app and handles event callbacks from the OS such as like touch events.
 
 <br>
 
-#### GLSurfaceView:
+### [GLSurfaceView](https://developer.android.com/reference/android/opengl/GLSurfaceView)
 gles only specifies how to render graphics, it doesn't specify any information about how the underlying windowing service should display graphics on the screen or handle graphics context switching across threads. This is instead handled by a separate OS specific graphics API (WGL on windows, GLX on Linux, CGL on OSX). Similarly Android uses the EGL API to create gles contexts and draw them to the screen. `GLSurfaceView` acts as a wrapper for this class and like its name implies, extends the View class used to display windows on the screen.
 
 <br>
 
-#### GLSurfaceView.Renderer:
+### [GLSurfaceView.Renderer](https://developer.android.com/reference/android/opengl/GLSurfaceView.Renderer)
 This is the class used to update and draw to the gles context. It's important to know that Android creates a separate thread for for the gles context and that the context can only be updated from within that thread. This is achieved by overriding three abstract methods in `GLSurfaceView.Render`: 
 1. **`onSurfaceCreated`**: Called when `GLSurface` creates a new EGL surface for drawing the gles context
 2. **`onSurfaceChanged`**: Called when `GLSurface` changes the size of an existing EGL surface. <br><small>**Note:** this is also called when the surface is created with its initial dimensions</small>
@@ -56,13 +56,13 @@ This is the class used to update and draw to the gles context. It's important to
 <br>
 
 <a name="setupApp"></a>
-## Setting up and OpenGL ES 2.0 App:
+## Section 2: Setting up and OpenGL ES 2.0 App
 Here we will explain how to setup a the framework for an gles app on Android. There are four sections describing how to this, one for stetting up the Android manifest file and one for each class talked about in the [Overview](#overview). Because each of these classes work hand and hand with each other each section must be implemented before writing gles render code. 
 
 <br>
 
 <a name="SetupManifest"></a>
-#### 2.1 Setting up the Manifest:
+### 2.1 Setting up the Manifest:
 Because our app uses gles 2.0 we want to make sure that the app will only be installed on devices that support it. We enforce this requirement by adding the following line to the `AndroidManifest.xml` file:  
 ```xml
 <!-- Tell the system this app requires OpenGL ES 2.0. -->
@@ -121,10 +121,10 @@ The Final `AndroidManifest.xml` file should look something like:
 <br>
 
 <a name="setupActivity"></a>
-#### 2.2 Setting up the Activity:
+### 2.2 Setting up the Activity:
 Below is a code snippet of how to prepare an Activity for gles:
 
-```java
+```Java
 public class MyActivity extends Activity {
 
     private MyGLSurfaceView glView;
@@ -147,11 +147,10 @@ public class MyActivity extends Activity {
 <br>
 
 <a name="setupGlSurfaceView"></a>
-#### 2.3 Setting up a GLSurfaceView:
+### 2.3 Setting up a GLSurfaceView:
 
-Below is a code snippet of how to prepare a `GLSurfaceView` for gles
-:
-```java
+Below is a code snippet of how to prepare a `GLSurfaceView` for gles:
+```Java
 public class MyGLSurfaceView extends GLSurfaceView {
 
     private Context activity;
@@ -181,11 +180,11 @@ public class MyGLSurfaceView extends GLSurfaceView {
 <br>
 
 <a name="setupGLRenderer"></a>
-#### 2.4 Setting up a OpenGL Renderer:
+### 2.4 Setting up a OpenGL Renderer:
 
 Below is a code snippet of how to prepare a `GLSurfaceView.Renderer` for gles: 
 
-```java
+```Java
 public class MyRenderer implements GLSurfaceView.Renderer {
 
     private GLSurfaceView view;
@@ -248,7 +247,7 @@ public class MyRenderer implements GLSurfaceView.Renderer {
 <br>
 
 <a name="drawingToTheScreen"></a>
-## Drawing to the Screen With OpenGL ES 2.0:
+## Section 3: Drawing to the Screen With OpenGL ES 2.0
 Drawing to the screen requires three main components. An array of vertices to draw, a program that tells the GPU how to position those vertices on the screen (Vertex Shader), and a program that tells the GPU how to color each pixel it draws to on the screen (Fragment Shader).
 
 > **Note:** The Fragment shader technically tell the GPU how to color each fragment, not pixel. If antialiasing is used each pixel may be made up of multiple pixel samples or *fragments*. These fragments are then averaged together to produce the color of the underlying pixel.
@@ -256,7 +255,7 @@ Drawing to the screen requires three main components. An array of vertices to dr
 <br>
 
 <a name="createVertexBuffer"></a>
-#### 3.1 Setting up A Vertex Buffer:
+### 3.1 Setting up A Vertex Buffer:
 Because gles is accelerated by the GPU any information needed to draw an object to the screen must exist in the GPU's memory. Gles achieves this by working with *buffers*. These buffers represent blocks of memory that exist on the GPU and are referenced via an int handle. It's important to note that memory on the GPU does not exist in RAM and cannot be referenced like a traditional array. Instead data has to be uploaded or download to and from the device in chunks which is considerably slower. 
 
 > **NOTE:** Gles has a lot of optimizations under the hood. One of these optimizations is caching and queing GPU buffers in RAM and only uploading them to the GPU when they are need. Because of this the integer handles gles works with technically represent buffers in RAM which are associated with memory on the GPU. If the buffer in RAM is modified and a draw call is issued that depends on it, gles will reupload the buffer the GPU memory.  
@@ -508,13 +507,13 @@ public void onSurfaceCreated(GL10 gl10, EGLConfig eglConfig) {
 <br>
 
 <a name="vertexShader"></a>
-#### 3.2 Setting up A Vertex Shader:
+### 3.2 Setting up A Vertex Shader:
 In favor of efficiency, flexibility, and ease of hardware implementation gles 2.0 abandons the idea of a fixed function render pipeline. Instead gles requires the user to program shaders which get executed on the GPU and control how information gets rendered to the screen. Shaders are written in the 'OpenGL ES Shading Language' (GLESSL) which gets compiled at runtime and uploaded to GPU. Because of this shaders are written as source code strings. Here we will program a vertex shader which will tell the GPU where to display each vertex on the screen.
 
 <br>
 
 We add the following vertex shader member to `MyRenderer`: 
-```java
+```Java
 private final String kVertexShaderSource =  "attribute vec4 v4Position;"    +
                                             "void main() {"                 +
                                             "   gl_Position = v4Position;"  +
@@ -522,19 +521,16 @@ private final String kVertexShaderSource =  "attribute vec4 v4Position;"    +
 ```
 
 > **Note:** GLESSL looks very similar to C. In fact you can program loops, if statements, and even non-recursive functions - All which get executed on the GPU. However there is a very important difference between how GPUs and CPUs execute code. GPUs follow a 'Single Instruction Multiple Data' (SIMD) model. This means that the GPU executes each instruction across a block of parallel threads (NVidia refers to these as blocks [warps](https://en.wikipedia.org/wiki/Thread_block_(CUDA_programming)#Warps) which contain 32 threads on modern GPUs). The SIMD model allows GPUs to process large chunks of data in parallel with very little hardware overhead assuming each thread follows the same control flow. If this is not the case and a SIMD block contains threads that diverge, the GPU serializes each branch and disables inactive threads. This can lead to a very large performance hit.
-> <blockquote>
-For example given:
-
-```C
-if(condition) {
-    //slow code 
-} else {
-    //fast code
-}
-```
-
-If there is any divergence in a SIMD block, the GPU will have to execute both  *'slow code'* and *'fast code'* for the whole block! 
-</blockquote>
+>
+>For example given:
+> ```C
+> if(condition) {
+>     //slow code 
+> } else {
+>     //fast code
+> }
+> ```
+> If there is any divergence in a SIMD block, the GPU will have to execute both  *'slow code'* and *'fast code'* for the whole block! 
 
 > **Note:** GLESSL provides us with built in types such as `vec4` and global variables such as `gl_Position`. `vec4` is a four dimensional floating point vector. You can learn more about built in types [Here in section 4.1](https://www.khronos.org/opengles/sdk/docs/reference_cards/OpenGL-ES-2_0-Reference-card.pdf#page=4).  
 ><br> GLESSL uses `gl_Position` as an output from the vertex shader. The final value assigned to `gl_Position` represents the position of the input vertex in *clip-space*. To determine where on the screen a vertex lies, gles translates `gl_Position` from clip-space into *normalized device coordinates* or *NDC*. NDC coordinates represent a vertices x,y,z screen coordinates in the range [-1, 1] (The screen z-coordinate is used for z-buffing). Gles does this by first clipping vertices that lie out side of the range [`-gl_Position.w`, `gl_Position.w`] and then accounting for perspective by dividing each component of `gl_Position` by `gl_Position.w`. Because we are programming the vertex shader, we have to make sure that the value we assign to `gl_Position` correctly maps our 3D coordinates into clip-space. In our example all of our coordinates are in NDC, so we just set `gl_Position` to `v4Position`.  
@@ -548,13 +544,13 @@ If there is any divergence in a SIMD block, the GPU will have to execute both  *
 <br>
 
 <a name="fragmentShader"></a>
-#### 3.3 Setting up a Fragment Shader:
+### 3.3 Setting up a Fragment Shader:
 Similar to vertex shaders, fragment shaders are written in GLESSL and as strings and compiled at runtime. Here we will program a fragment shader which will tell the GPU what color each pixel on the screen is.
 
 <br>
 
 We add the following fragment shader member to `MyRenderer`: 
-```java
+```Java
 private final String kFragmentShaderSource = "precision mediump float;"   +
                                              "uniform vec4 v4Color;"      +
                                              "void main() {"              +
@@ -575,7 +571,7 @@ private final String kFragmentShaderSource = "precision mediump float;"   +
 <br>
 
 <a name="renderProgram"></a>
-#### 3.4 Creating an OpenGL Render Program:
+### 3.4 Creating an OpenGL Render Program:
 Now that we've written the source code for a vertex and fragment shader we need to compile the code into machine code and upload it to the GPU. Similar to vertex buffers gles uses integer handles to represent regions of memory that contain executable code.
 
 <br>
@@ -736,7 +732,7 @@ public void onSurfaceCreated(GL10 gl10, EGLConfig eglConfig) {
 <br>
 
 <a name="drawingVertexBuffer"></a>
-#### 3.5 Drawing the Vertex Buffer:
+### 3.5 Drawing the Vertex Buffer:
 Now That we've established a vertex buffer and compiled a gles render program it's time to draw to the screen. Fortunately most of the work needed for drawing render primitives has already been done in `MyRenderer::VertexBuffer`so this task is fairly straight forward.
 
 <br>

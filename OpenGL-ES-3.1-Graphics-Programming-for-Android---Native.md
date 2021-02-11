@@ -225,7 +225,7 @@ In this section we'll setup the Android Manifest file. This file contains meta d
 <br>
 
 We'll modify the existing `'app/src/main/AndroidManifest.xml'` file to require support for OpenGL ES 3.1 and add an icon for our application in the app drawer:
-```xml
+```XML
 <manifest
     xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.eecs487.jnidemo"
@@ -448,7 +448,7 @@ You can also use the `'=>'` sentinel to filter the logs and see only the ones we
 ### 3.4 Setting up a native logger
 Now that the app is up and running and you know how to view messages logged from Java we can get working on setting up an interface for logging messages from within native code. For this we'll create a new `C++ Header file` in the `'cpp'` folder. Name it `'log.h'` and add the following code:
 
-```c++
+```C++
 #pragma once
 
 #include <android/log.h>
@@ -515,7 +515,7 @@ There are many errors that may occur while creating an EGL context. To make sure
 
 First we will add a macro that will be able to halt the debugger and print out an error message to Logcat if a given condition evaluates false:
 
-```c++
+```C++
 #define RUNTIME_ASSERT(condition, msg, ...) {                                  										            \
     const bool conditionVal = condition;                                              									        \
     if(!conditionVal) {                                                         									            \
@@ -529,7 +529,7 @@ First we will add a macro that will be able to halt the debugger and print out a
 <br>
 
 Next we will add some macros that can check to see whether or not an EGL or OpenGL error has occurred:
-```c++
+```C++
 #define GL_ASSERT_INDENT "\n\t\t\t"
 #define GL_ASSERT_END GL_ASSERT_INDENT "}\n\t\t"
 
@@ -586,7 +586,7 @@ Next we will add some macros that can check to see whether or not an EGL or Open
 
 With the ability to check whether or not an EGL and openGL error has occurred we are all clear to begin creating an EGL context. To do this we will create a `c++ Header File` in the `'cpp'` folder and call it `'GlContext.h'`. Inside this header file we'll define a new `GlContext` class to look like the following: 
 
-```c++
+```C++
 #pragma once
 
 #include "log.h"
@@ -636,7 +636,7 @@ On a high level initializing EGL works by associating a display, surface, and re
 <br>
 
 To assist the Initialization of EGL we'll define some private helper:
-```c++
+```C++
 static inline
 EGLDisplay GetEglDisplay() {
     EGLDisplay display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
@@ -720,7 +720,7 @@ EGLContext CreateAndBindEglContext(const EGLDisplay& display, const EGLConfig& c
 <br>
 
 And the respective private methods to clean them up:
-```c++
+```C++
 static inline
 void FreeContext(const EGLDisplay& display, const EGLContext& context) {
     EglAssertTrue(eglDestroyContext(display, context), "Failed to destroy EGL Context { display: %d, context: %p }", display, context);
@@ -746,7 +746,7 @@ And `CreateAndBindEglContext` creates a context associated with the provided `EG
 <br>
 
 Now that we have defined all of the intermediate steps needed to initialize an EGL context we can combine them all into a single public method:
-```c++
+```C++
 void Init(ANativeWindow* window) {
     nativeWindow = window;
 
@@ -764,7 +764,7 @@ void Init(ANativeWindow* window) {
 <br>
 
 We'll also define a public method that can clean up our context:
-```c++
+```C++
 inline
 void Shutdown() {
     eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
@@ -777,7 +777,7 @@ void Shutdown() {
 <br>
 
 Finally we'll add a robust public method that tells EGL to send our surface to the display:
-```c++
+```C++
 // Returns false if context was recreated
 bool SwapBuffers() {
     if(eglSwapBuffers(eglDisplay, eglSurface) == EGL_TRUE) return true;
