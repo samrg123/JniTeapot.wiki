@@ -29,15 +29,16 @@
 >       4.2 [Graphics](#res_graphics)      
 >       4.3 [OpenGl](#res_opengl)      
 >       4.4 [Hardware](#res_hardware)      
->       4.5 [Android](#res_android)   
-> 4. [Future Goals](#future)   
+>       4.5 [Android](#res_android)
+>    
+> 5. [Future Goals](#future)   
 
 <br>
 
 ---
 
 <a name="summary"></a>
-## JniTeapot Summary:
+## Section 1: JniTeapot Summary
 ![screenshot](resources/jniGraphics/images/Screenshot_1.png)
 
 The purpose of our project was for the team to learn new skills regarding ARCore, OpenGL, and graphics programming. We wanted to try to recreate near cutting edge technology in mobile AR graphics, which was creating real time reflections for virtual objects. Our idea was to write to a cubemap in real time, based off the camera. As the user "scans" their room with our app, a cubemap is built up. With that cubemap, we are able to render a reflective sphere. This makes the reflective sphere look more realistic, since it is actually reflecting the contents of the users room! With this technology, we can further blur the line between the virtual and actual reality. 
@@ -50,7 +51,7 @@ The purpose of our project was for the team to learn new skills regarding ARCore
 <br>
 
 <a name="overview"></a>
-## Section 2: JniTeapot High Level Overview:
+## Section 2: JniTeapot High Level Overview
 
 The goal of this project is to implement our approach to real-time reflections for augmented reality. This project uses ARCore for tracking and pose estimation of the mobile device, and uses OpenGL to render a reflective object. 
 
@@ -140,7 +141,7 @@ For a more in depth look of our code and shaders, see [Mapping the cubemap for r
 
 
 <a name="reference"></a>
-## Section 3: JniTeapot Code Reference:
+## Section 3: JniTeapot Code Reference
 
 Our project is made up of GlObjects, which are rendered with a GlSkybox for reflections. All AR functionality is handled by ARWrapper, including getting device pose and background camera texture.
 
@@ -1168,7 +1169,7 @@ Saves the data given by the buffer into a local file on the device. The location
 
 
 <a name="resources"></a>
-## Section 4: Useful Resource:
+## Section 4: Useful Resources
 Below is listed a collection of resources we found useful during the development of the project.
 
 <a name="res_math"></a>
@@ -1233,7 +1234,7 @@ This is a collection of Android resources used to figure out how the Android and
 
 ---
 <a name="future"></a>
-## Section 5: Future Goals:
+## Section 5: Future Goals
 Within one semester, we were able to implement a base project that made real time AR reflections. We have many ideas one how to make our ideas better, and more realistic. 
 
 1. **Utilizing the depth buffer** - In our code, we already have a function that determines if a device is able to support depth scanning. If it is, we want to use that depth information to be able to build better and more accurate cubemaps. We would use the ARcore's [Depth API](<https://developers.google.com/ar/develop/java/depth/overview>). We could then translate this depth information from the camera to be used in each objects' cubemap. This makes it so the reflection is more accurate, since it utilizes depth information. Real life objects closer to the reflective AR sphere should appear larger, despite how far the object was from the camera when scanned. 
