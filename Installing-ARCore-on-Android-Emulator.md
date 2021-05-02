@@ -11,6 +11,8 @@
 > 2. [Installing ARCore](#install)
 >
 > 3. [Launching JniTeapot](#launch)
+>
+> 4. [References](#references)
 
 <br>
 
@@ -84,7 +86,7 @@ Congratulations! You've just finished setting up an AVD for ARCore. Now all that
 
 <br>
 
-You can find a copy of the ARCore apk under the `'JniTeapot/app/src/cpp/arcore1.19.0'` folder or download a copy of it [here](resources/InstallingArCoreOnAndroidEmulator/Google_Play_Services_for_AR_1.19.0_x86_for_emulator.apk):
+You can find a copy of the ARCore apk under the `'JniTeapot/app/src/cpp/arcore1.19.0'` folder or download a copy of it [here](resources/InstallingArCoreOnAndroidEmulator/Google_Play_Services_for_AR_1.19.0_x86_for_emulator.apk) or directly from [Google](https://github.com/google-ar/arcore-android-sdk/releases/download/v1.19.0/Google_Play_Services_for_AR_1.19.0_x86_for_emulator.apk):
 
 
 ![](resources/InstallingArCoreOnAndroidEmulator/studioArCorePath.png)
@@ -150,5 +152,16 @@ The first time you run JniTeapot you will be asked to allow access to the Camera
 And Viola! If ARCore is the AVD is setup correctly and ARCore is installed you should be greeted with a sphere floating in the middle of the virtualScene:
 
 ![](resources/InstallingArCoreOnAndroidEmulator/deviceRunning.png)
+
+<br>
+
+---
+
+<br>
+
+<a name="references"></a>
+## Section 4: References
+- You can find a the Google wiki used for this guide [here](https://github.com/google-ar/arcore-android-sdk/releases/tag/v1.19.0)
+- For the latest version of ARCore for Android Emulator and information about how to install click [here](https://github.com/google-ar/arcore-android-sdk/releases)
 
 <br>
