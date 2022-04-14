@@ -78,4 +78,6 @@
 
 ## 04/13/2022
 - Made Wiki
-- Worked on XXXX
+- Fixed parsing of depth image values in shader 
+- Added HeatMap view to depth texture 
+- Wrote depth image depth to gl_FragDepth
