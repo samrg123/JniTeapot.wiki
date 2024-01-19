@@ -130,7 +130,7 @@ This translates the world coordinates to camera coordinates. We use this to writ
 
 This happens for each face in the cubemap. Our bounds checking ensures that the cubemap faces are only getting written to when the camera can "see" them. 
 
-For a more in depth look of our code and shaders, see [Mapping the cubemap for realtime reflections](<https://github.com/UM-EECS-441/graphics/wiki/Mapping-the-cubemap-for-realtime-reflections>) and [GlSkybox](ref_glSkybox).
+For a more in depth look of our code and shaders, see [Mapping the cubemap for realtime reflections](Mapping-the-cubemap-for-realtime-reflections) and [GlSkybox](#ref_glSkybox).
 
 
 <br>
@@ -460,7 +460,7 @@ Initialized our skybox cubemap.
 ```c++
 void UpdateTexture(const GlContext* context)
 ```
-Draws the camera texture to our cubemap depending on the rotation of the camera. For more information on the process, see https://github.com/UM-EECS-441/graphics/wiki/Mapping-the-cubemap-for-realtime-reflections
+Draws the camera texture to our cubemap depending on the rotation of the camera. For more information on the process, see the ["Mapping the cubemap for realtime reflections" wiki](Mapping-the-cubemap-for-realtime-reflections)
 
 ```c++
 void Draw()
